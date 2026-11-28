@@ -208,14 +208,16 @@ Last week's visitors, page views and sessions compared with the week before, you
 1. The dashboard: a cookieless visitor counter, your Quick Links in one row, visitors over time and busiest days, with engagement and PageSpeed scores further down.
 2. Header search: type to find posts, pages, drafts, media, users and admin screens from anywhere in the admin.
 3. Click the search bar to see your recent items and quick actions before you type.
-4. AI and bot traffic: which AI crawlers read your site, people who came from AI assistants such as ChatGPT and Perplexity, bots and automated visits kept out of your visitor counts, and whether your robots.txt lets AI search in.
-5. Top pages, referrers and devices for the last 7, 30 or 90 days, with AI assistants such as ChatGPT and Perplexity tagged in Referrers.
+4. AI and bot traffic: which AI crawlers read your site and why (training, AI search or asked by a user), with bots, automated visits and search crawlers kept out of your visitor counts.
+5. Top pages with Entry pages and Exit pages tabs (where visits start and end), and referrers with AI assistants such as ChatGPT and Perplexity tagged, for the last 7, 30 or 90 days.
 6. Speed & Optimize: mobile and desktop scores for performance, accessibility, best practices and SEO, plus Core Web Vitals.
 7. Quick Links: pin, reorder and search shortcuts to common WordPress tasks.
 8. The optional weekly email report: visitors, top pages, referrers, AI visits, bots and automated visits, speed scores and site status every Monday.
 9. Live visitors in the toolbar while you browse your site: real people online right now, with today's visitors, top pages and traffic sources on hover.
 10. Toolbar search on your site: find posts, pages, drafts, media, users and admin screens without leaving the page you are on.
 11. Improvement areas: what to fix for Performance, Accessibility, Best practices and SEO, each in its own tab with plain-English advice.
+12. Dark theme: pick Classic, Dark or Match my device for your account; the admin menu and the toolbar follow it.
+13. Pages not found (404): the broken addresses real visitors opened and how often, next to the exit pages where visits end.
 
 == Changelog ==
 
