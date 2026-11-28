@@ -78,6 +78,10 @@ $tz    = wp_timezone();
 $today = new DateTimeImmutable( 'today', $tz );
 $p     = wp_parse_url( home_url(), PHP_URL_PATH ) ?: '';
 $pages = array( '/' => 22, '/shop/' => 15, '/blog/how-to-brew-pour-over-at-home/' => 12, '/menu-pricing/' => 9, '/blog/choosing-the-right-grind-size/' => 8, '/blog/cold-brew-at-home/' => 7, '/wholesale/' => 5, '/subscriptions/' => 5, '/blog/our-new-ethiopia-yirgacheffe-roast/' => 4, '/about-us/' => 4, '/contact/' => 3 );
+// 1.4.0: entry pages, exit pages (finished days; yesterday's and today's come from the raw hits' path) and 404s.
+$entry = array( '/' => 30, '/blog/how-to-brew-pour-over-at-home/' => 18, '/blog/choosing-the-right-grind-size/' => 11, '/blog/cold-brew-at-home/' => 10, '/shop/' => 9, '/menu-pricing/' => 6, '/blog/our-new-ethiopia-yirgacheffe-roast/' => 5, '/subscriptions/' => 4, '/wholesale/' => 3 );
+$exit  = array( '/shop/' => 20, '/' => 16, '/blog/how-to-brew-pour-over-at-home/' => 14, '/blog/cold-brew-at-home/' => 9, '/contact/' => 8, '/blog/choosing-the-right-grind-size/' => 8, '/menu-pricing/' => 7, '/subscriptions/' => 6, '/about-us/' => 5, '/wholesale/' => 4 );
+$four  = array( '/our-old-menu/' => 40, '/wp-content/uploads/menu-2023.pdf' => 14, '/coffe-beans/' => 12, '/blog/espresso-guide/' => 10, '/shop/gift-card/' => 8, '/holiday-blend-2025/' => 6, '/locations/downtown/' => 4 );
 $refs  = array( 'google.com' => 58, 'instagram.com' => 11, 'bing.com' => 6, 'facebook.com' => 5, 'reddit.com' => 4, 'duckduckgo.com' => 3, 'youtube.com' => 2 );
 // AI assistants: enough that ChatGPT and Perplexity rank in Referrers (with the "AI" tag).
 $ais    = array( 'chatgpt' => 50, 'perplexity' => 28, 'gemini' => 10, 'claude' => 8, 'copilot' => 4 );
@@ -138,6 +142,17 @@ for ( $i = 179; $i >= 0; $i-- ) {
 	foreach ( nw_split( $views, $pages ) as $k => $n ) {
 		$dim( $day, 'page', $p . $k, $n );
 	}
+	foreach ( nw_split( (int) round( $sess * 0.9 ), $entry ) as $k => $n ) {
+		$dim( $day, 'entry', $p . $k, $n );
+	}
+	if ( $i > 1 ) {
+		foreach ( nw_split( (int) round( $sess * 0.9 ), $exit ) as $k => $n ) {
+			$dim( $day, 'exit', $p . $k, $n );
+		}
+	}
+	foreach ( nw_split( 4 + mt_rand( 0, 8 ), $four ) as $k => $n ) {
+		$dim( $day, '404', $p . $k, $n );
+	}
 	foreach ( nw_split( (int) round( $sess * 0.42 ), $refs ) as $k => $n ) {
 		$dim( $day, 'referrer', $k, $n );
 	}
@@ -164,8 +179,19 @@ $pick  = function ( $start, $end ) use ( $curve, $tz ) {
 	}
 	return $t;
 };
-$hit = function ( $visitor, $at, $new, $human = 1 ) use ( $wpdb, $hits ) {
-	$wpdb->insert( $hits, array( 'visitor' => hash( 'sha256', $visitor ), 'token' => substr( md5( $visitor . $at . mt_rand() ), 0, 16 ), 'human' => $human, 'new_session' => $new, 'created' => gmdate( 'Y-m-d H:i:s', $at ) ) );
+// 1.4.0 keeps the page path on raw hits: the rollup turns the last page of each visit into exit pages.
+$path = function () use ( $pages, $p ) {
+	$r = mt_rand( 1, array_sum( $pages ) );
+	foreach ( $pages as $k => $w ) {
+		$r -= $w;
+		if ( $r <= 0 ) {
+			return $p . $k;
+		}
+	}
+	return $p . '/';
+};
+$hit = function ( $visitor, $at, $new, $human = 1 ) use ( $wpdb, $hits, $path ) {
+	$wpdb->insert( $hits, array( 'visitor' => hash( 'sha256', $visitor ), 'token' => substr( md5( $visitor . $at . mt_rand() ), 0, 16 ), 'human' => $human, 'new_session' => $new, 'created' => gmdate( 'Y-m-d H:i:s', $at ), 'path' => $path() ) );
 };
 $person = function ( $id, $t ) use ( $hit, $now ) {
 	$r = mt_rand( 0, 100 );
@@ -223,6 +249,12 @@ $share = function ( $total, $weights ) {
 foreach ( $share( $live['views'], array( '/' => 21, '/shop/' => 16, '/blog/cold-brew-at-home/' => 13, '/blog/how-to-brew-pour-over-at-home/' => 10, '/menu-pricing/' => 9, '/blog/choosing-the-right-grind-size/' => 7, '/subscriptions/' => 5, '/wholesale/' => 4, '/about-us/' => 3 ) ) as $k => $n ) {
 	$dim( $td, 'page', $p . $k, $n );
 }
+foreach ( $share( $live['sessions'], $entry ) as $k => $n ) {
+	$dim( $td, 'entry', $p . $k, $n );
+}
+foreach ( $share( 3, $four ) as $k => $n ) {
+	$dim( $td, '404', $p . $k, $n );
+}
 foreach ( $share( (int) round( $live['sessions'] * 0.44 ), array( 'google.com' => 60, 'instagram.com' => 13, 'facebook.com' => 6, 'bing.com' => 5, 'reddit.com' => 4 ) ) as $k => $n ) {
 	$dim( $td, 'referrer', $k, $n );
 }
@@ -237,7 +269,7 @@ swiftdash_rollup();
 
 // Recent activity.
 $wpdb->query( "DELETE FROM {$wpdb->prefix}swiftdash_activity" );
-$rows = array( array( 'publish', 'Post published', 'Cold Brew at Home: A Simple Guide', $cold, 35 ), array( 'plugin', 'Plugin updated', 'SWD Dashboard 1.3.0', 0, 130 ), array( 'user', 'New user registered', 'Maya Chen', 0, 260 ), array( 'publish', 'Page published', 'Subscriptions', 0, 420 ), array( 'theme', 'Theme updated', 'Twenty Twenty-Five 1.3', 0, 700 ), array( 'core', 'WordPress updated', 'WordPress ' . get_bloginfo( 'version' ), 0, 1500 ), array( 'publish', 'Post published', 'Ethiopia Yirgacheffe: Our Latest Roast', 35, 2300 ) );
+$rows = array( array( 'publish', 'Post published', 'Cold Brew at Home: A Simple Guide', $cold, 35 ), array( 'plugin', 'Plugin updated', 'SWD Dashboard 1.4.0', 0, 130 ), array( 'user', 'New user registered', 'Maya Chen', 0, 260 ), array( 'publish', 'Page published', 'Subscriptions', 0, 420 ), array( 'theme', 'Theme updated', 'Twenty Twenty-Five', 0, 700 ), array( 'core', 'WordPress updated', 'WordPress ' . get_bloginfo( 'version' ), 0, 1500 ), array( 'publish', 'Post published', 'Ethiopia Yirgacheffe: Our Latest Roast', 35, 2300 ) );
 foreach ( array_reverse( $rows ) as $r ) {
 	$wpdb->insert( "{$wpdb->prefix}swiftdash_activity", array( 'created' => gmdate( 'Y-m-d H:i:s', $now - $r[4] * 60 ), 'type' => $r[0], 'object_id' => $r[3], 'title' => $r[1], 'detail' => $r[2], 'user_id' => 1 ) );
 }
@@ -260,6 +292,10 @@ foreach ( array( 'mobile', 'desktop' ) as $dev ) {
 		foreach ( array( 'accessibility', 'best_practices', 'seo' ) as $nw_cat ) {
 			$o['scores'][ $nw_cat ] = 100 - array_sum( array_map( 'intval', array_column( $o['fixes_by_category'][ $nw_cat ], 'points' ) ) );
 		}
+		// Real-user (Chrome UX Report) results, so the panel shows numbers instead of "Not enough real-user data yet".
+		$o['field'] = 'mobile' === $dev
+			? array( 'lcp_ms' => 2300, 'inp_ms' => 160, 'cls' => 0.03, 'categories' => array( 'lcp' => 'good', 'inp' => 'good', 'cls' => 'good' ), 'origin' => false )
+			: array( 'lcp_ms' => 1200, 'inp_ms' => 70, 'cls' => 0.02, 'categories' => array( 'lcp' => 'good', 'inp' => 'good', 'cls' => 'good' ), 'origin' => false );
 		update_option( "swiftdash_speed_$dev", $o );
 	}
 }
@@ -298,6 +334,7 @@ update_user_meta(
 		),
 	)
 );
+update_user_meta( 1, 'swiftdash_theme', 'classic' ); // capture.cjs switches to dark for the dark shot only.
 delete_user_meta( 1, 'swiftdash_layout' );
 delete_user_meta( 1, 'swiftdash_links' );
 delete_option( 'swiftdash_first_run' );

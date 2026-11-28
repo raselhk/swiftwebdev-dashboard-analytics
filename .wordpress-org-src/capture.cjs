@@ -1,6 +1,7 @@
-// Raw UI shots for the wp.org screenshots, in readme.txt caption order: shots/v12-*-2x.png
+// Raw UI shots for the wp.org screenshots, in readme.txt caption order: shots/v14-*-2x.png
 // (1440 css px wide at deviceScaleFactor 2), from the dev site localhost/swift-email-wp with the
-// "Northwind" demo data. Free plugin only. Then `node render.cjs screenshots`.
+// "Northwind" demo data. Free plugin only, Classic theme (the dark shot switches and switches back).
+// Then `node render.cjs screenshots`.
 //
 //   1. Back up the dev database:   D:/Xampp/mysql/bin/mysqldump -uroot swift_email_wp > backup.sql
 //   2. Seed (from the repo root):  tools/wp eval-file swiftwebdev-dashboard-analytics/.wordpress-org-src/seed.php added.txt --user=1 --skip-plugins=swift-dash-pro,swd-owner-hub
@@ -13,8 +14,12 @@ const path = require('path');
 const SITE = 'http://localhost/swift-email-wp/';
 const A = SITE + 'wp-admin/';
 const O = path.join(__dirname, 'shots') + path.sep;
-const V = 'v13'; // 1.3.0: every shot is one 1440 x 900 viewport (owner rule 2026-11-18), no tall crops.
+const V = 'v14'; // 1.4.0: every shot is one 1440 x 900 viewport (owner rule 2026-11-18), no tall crops.
 const only = process.argv.slice(2);
+const WP = path.join(__dirname, '..', '..', 'tools', 'wp');
+const wp = (...args) => execFileSync('sh', [WP, ...args], { encoding: 'utf8', maxBuffer: 1 << 24 });
+// Theme is per user (user meta swiftdash_theme): classic | dark | auto.
+const setTheme = (key) => wp('user', 'meta', 'update', '1', 'swiftdash_theme', key);
 
 // Hide third-party notices, keep the WP menu background full height, show the demo domain.
 const scrub = () => {
@@ -61,7 +66,7 @@ const toBottom = async (p, sel, pad = 12) => {
 	if (want('toolbar-live')) {
 		await go(POST);
 		await p.hover('#wp-admin-bar-swiftdash-live .sdtb-live');
-		await p.waitForFunction(() => /Updated/.test(document.querySelector('#sdtb-live-panel:not([hidden])')?.innerText || '')); // Past the loading skeleton.
+		await p.waitForFunction(() => document.querySelector('#sdtb-live-panel:not([hidden]) [aria-busy="false"]')); // Past the loading skeleton.
 		await p.waitForTimeout(1500);
 		console.log('online', await p.locator('.sdtb-live__n').textContent());
 		await shot('toolbar-live');
@@ -105,11 +110,32 @@ const toBottom = async (p, sel, pad = 12) => {
 		await p.evaluate(onlyCards, ['ai-crawlers', 'bots', 'ai-access']);
 		await shot('ai');
 	}
-	// 5. Top pages, Referrers (AI tags), Devices.
+	// 5. Top pages (tabs Top pages / Entry pages / Exit pages) and Referrers (AI tags): the first insights row.
 	if (want('insights')) {
 		await go(A + 'admin.php?page=swift-dash');
-		await p.evaluate(onlyCards, ['insight-pages', 'insight-referrers', 'insight-devices']);
+		await p.evaluate(onlyCards, ['insight-pages', 'insight-referrers']);
 		await shot('insights');
+	}
+	// 13. Pages not found (404) next to the Top pages card on its Exit pages tab. (Devices + 404, the real
+	// second row, left half the frame empty; Settings > Appearance is the last card, so half the frame was
+	// the email settings above it.)
+	if (want('notfound')) {
+		await go(A + 'admin.php?page=swift-dash');
+		await p.evaluate(onlyCards, ['insight-pages', 'insight-404']);
+		await p.click('section[data-sd-widget="insight-pages"] [role="tab"][id$="-tab-exit"]');
+		await p.mouse.move(1300, 880);
+		await p.waitForTimeout(400);
+		await shot('notfound');
+	}
+	// 12. The dashboard in the Dark theme, framed like 1. Switches back to Classic even when it fails.
+	if (want('dark')) {
+		setTheme('dark');
+		try {
+			await go(A + 'admin.php?page=swift-dash');
+			await shot('dark');
+		} finally {
+			setTheme('classic');
+		}
 	}
 	// 6. Speed & Optimize: scores, Core Web Vitals and the first fix.
 	if (want('speed')) {
@@ -129,8 +155,7 @@ const toBottom = async (p, sel, pad = 12) => {
 	}
 	// 8. Weekly email, as sent (rendered by the plugin through WP-CLI), at its own width.
 	if (want('email')) {
-		const wp = path.join(__dirname, '..', '..', 'tools', 'wp');
-		const html = execFileSync('sh', [wp, 'eval', 'echo swiftdash_report_html( swiftdash_report_data() );', '--user=1'], { encoding: 'utf8', maxBuffer: 1 << 24 });
+		const html = wp('eval', 'echo swiftdash_report_html( swiftdash_report_data() );', '--user=1');
 		const e = await br.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 		await e.setContent(html);
 		await e.evaluate(() => document.fonts.ready);
