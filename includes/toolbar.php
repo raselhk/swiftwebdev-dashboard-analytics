@@ -139,6 +139,7 @@ function swiftdash_live_full() {
 					'color'  => '#' . $brands[ $key ][1],
 					'path'   => $brands[ $key ][2],
 					'letter' => mb_substr( $brands[ $key ][0], 0, 1 ),
+					'ink'    => swiftdash_brand_is_ink( $brands[ $key ][1] ),
 				) : null,
 				'direct' => false,
 			);

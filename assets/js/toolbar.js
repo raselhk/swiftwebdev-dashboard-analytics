@@ -113,7 +113,7 @@
 		const mark = s.brand.path
 			? '<svg class="sdtb-svg" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + esc( s.brand.path ) + '"/></svg>'
 			: esc( s.brand.letter );
-		return '<span class="sdtb-chip__icon is-brand" style="--sdtb-brand:' + esc( s.brand.color ) + '" aria-hidden="true">' + mark + '</span>';
+		return '<span class="sdtb-chip__icon is-brand' + ( s.brand.ink ? ' is-ink' : '' ) + '" style="--sdtb-brand:' + esc( s.brand.color ) + '" aria-hidden="true">' + mark + '</span>';
 	}
 
 	function liveHtml( d ) {

@@ -205,9 +205,11 @@ function swiftdash_render_header() {
 						<a class="sd-menu__item" href="<?php echo esc_url( $item['url'] ); ?>"><?php echo wp_kses( swiftdash_icon( $item['icon'] ), swiftdash_icon_kses() ); ?><?php echo esc_html( $item['label'] ); ?></a>
 					<?php endforeach; ?>
 					<hr class="sd-menu__sep">
+					<?php swiftdash_render_theme_quick(); ?>
+					<hr class="sd-menu__sep">
 					<a class="sd-menu__item" href="<?php echo esc_url( get_edit_profile_url() ); ?>"><?php echo wp_kses( swiftdash_icon( 'user-circle' ), swiftdash_icon_kses() ); ?><?php esc_html_e( 'Your profile', 'swiftwebdev-dashboard-analytics' ); ?></a>
 					<a class="sd-menu__item" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo wp_kses( swiftdash_icon( 'arrow-square-out' ), swiftdash_icon_kses() ); ?><?php esc_html_e( 'View site', 'swiftwebdev-dashboard-analytics' ); ?></a>
-					<a class="sd-menu__item" href="<?php echo esc_url( add_query_arg( 'swiftdash', '0', admin_url( 'index.php' ) ) ); ?>"><?php echo wp_kses( swiftdash_icon( 'house' ), swiftdash_icon_kses() ); ?><?php esc_html_e( 'Classic WordPress dashboard', 'swiftwebdev-dashboard-analytics' ); ?></a>
+					<a class="sd-menu__item" href="<?php echo esc_url( add_query_arg( 'swiftdash', '0', admin_url( 'index.php' ) ) ); ?>"><?php echo wp_kses( swiftdash_icon( 'house' ), swiftdash_icon_kses() ); ?><?php esc_html_e( 'Classic WP dashboard', 'swiftwebdev-dashboard-analytics' ); ?></a>
 					<a class="sd-menu__item" href="<?php echo esc_url( wp_logout_url() ); ?>"><?php echo wp_kses( swiftdash_icon( 'sign-out' ), swiftdash_icon_kses() ); ?><?php esc_html_e( 'Log out', 'swiftwebdev-dashboard-analytics' ); ?></a>
 				</div>
 			</div>

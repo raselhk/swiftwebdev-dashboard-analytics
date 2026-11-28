@@ -151,6 +151,10 @@ function swiftdash_report_data() {
  * @return array { text, color }
  */
 function swiftdash_report_change( $now, $prev ) {
+	// Recording started during the week before (day 0 of the 15 days): no fair comparison yet.
+	if ( ! swiftdash_data_covers( wp_date( 'Y-m-d', time() - 14 * DAY_IN_SECONDS ) ) ) {
+		return array( __( 'No earlier week to compare', 'swiftwebdev-dashboard-analytics' ), '#5f6e85' );
+	}
 	if ( ! $prev ) {
 		return $now
 			? array( __( 'New this week', 'swiftwebdev-dashboard-analytics' ), '#047857' )

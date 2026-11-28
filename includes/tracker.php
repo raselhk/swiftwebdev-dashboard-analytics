@@ -35,6 +35,7 @@ function swiftdash_tracker_schema( $schema, $prefix, $collate ) {
   visitor char(64) NOT NULL,
   token char(16) NOT NULL DEFAULT '',
   human tinyint(1) unsigned NOT NULL DEFAULT 1,
+  path varchar(255) NOT NULL DEFAULT '',
   new_session tinyint(1) unsigned NOT NULL DEFAULT 0,
   created datetime NOT NULL,
   PRIMARY KEY  (id),
@@ -50,7 +51,7 @@ function swiftdash_tracker_schema( $schema, $prefix, $collate ) {
   automated int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (day)
 ) {$collate};";
-	// Daily totals per page path, referrer host, device type (kept 90 days), AI source and AI bot (180 days).
+	// Daily totals per page path, entry page, exit page, 404 path, referrer host, device type (kept 90 days), AI source and AI bot (180 days).
 	$schema[] = "CREATE TABLE {$prefix}dims (
   day date NOT NULL,
   kind varchar(10) NOT NULL,
@@ -82,11 +83,11 @@ function swiftdash_enqueue_tracker() {
 			'strategy'  => 'defer',
 		)
 	);
-	wp_add_inline_script(
-		'swiftdash-tracker',
-		'window.swiftdashTracker=' . wp_json_encode( array( 'endpoint' => rest_url( 'swiftdash/v1/hit' ) ) ) . ';',
-		'before'
+	$config = array(
+		'endpoint' => rest_url( 'swiftdash/v1/hit' ),
+		'nf'       => is_404() ? 1 : 0, // The server knows it is a 404; the beacon passes it on.
 	);
+	wp_add_inline_script( 'swiftdash-tracker', 'window.swiftdashTracker=' . wp_json_encode( $config ) . ';', 'before' );
 }
 add_action( 'wp_enqueue_scripts', 'swiftdash_enqueue_tracker' );
 
@@ -279,7 +280,7 @@ function swiftdash_rest_hit( $request ) {
 		return $done;
 	}
 
-	// The page path is never stored with the visit, only in the daily per-page totals.
+	// The page path is kept with the raw visit for 48 hours (exit pages), then only in the daily totals.
 	$path = isset( $data['p'] ) && is_string( $data['p'] ) ? $data['p'] : '';
 	$path = rawurldecode( (string) preg_split( '/[?#]/', $path, 2 )[0] );
 	if ( '' === $path || '/' !== $path[0] || strlen( $path ) > 255 || ! wp_check_invalid_utf8( $path ) || preg_match( '/[\x00-\x1f\x7f]/', $path ) ) {
@@ -362,10 +363,11 @@ function swiftdash_rest_hit( $request ) {
 			$hits,
 			array(
 				'human'       => 1,
+				'path'        => $path,
 				'new_session' => $fresh,
 			),
 			array( 'id' => (int) $row['id'] ),
-			array( '%d', '%d' ),
+			array( '%d', '%s', '%d' ),
 			array( '%d' )
 		);
 	} else {
@@ -373,10 +375,11 @@ function swiftdash_rest_hit( $request ) {
 			'visitor'     => $visitor,
 			'token'       => $token,
 			'human'       => 1,
+			'path'        => $path,
 			'new_session' => $fresh,
 			'created'     => $created,
 		);
-		$wpdb->insert( $hits, $row, array( '%s', '%s', '%d', '%d', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert( $hits, $row, array( '%s', '%s', '%d', '%s', '%d', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 	// A load request racing this one may have stored a pending copy of the same hit: remove it.
 	$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -392,7 +395,11 @@ function swiftdash_rest_hit( $request ) {
 
 	// Daily totals: every view counts for its page; sources and devices count once per session.
 	$dims = array( 'page' => mb_substr( $path, 0, 191 ) );
+	if ( ! empty( $data['n'] ) ) {
+		$dims['404'] = $dims['page'];
+	}
 	if ( $fresh ) {
+		$dims['entry']    = $dims['page'];
 		$dims['referrer'] = $ref;
 		$dims['device']   = swiftdash_device_type( $ua );
 		$dims['ai']       = swiftdash_ai_source( $ref, $utm['utm_source'] );
@@ -400,7 +407,7 @@ function swiftdash_rest_hit( $request ) {
 	$day = wp_date( 'Y-m-d' );
 	foreach ( array_filter( $dims ) as $kind => $item ) {
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( 'INSERT INTO %i (day, kind, item, count) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE count = count + 1', swiftdash_table( 'dims' ), $day, $kind, $item )
+			$wpdb->prepare( 'INSERT INTO %i (day, kind, item, count) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE count = count + 1', swiftdash_table( 'dims' ), $day, (string) $kind, $item )
 		);
 	}
 
@@ -515,6 +522,48 @@ function swiftdash_live_day( $date ) {
 }
 
 /**
+ * Rewrite the daily "exit" totals of one site-local day from the raw hits: the page of the last human
+ * visit of each session (no further visit by the same visitor within 30 minutes). A day without raw
+ * visits keeps what it has (the raw rows are gone after 48 hours).
+ *
+ * @param string $date Y-m-d.
+ */
+function swiftdash_sync_exits( $date ) {
+	global $wpdb;
+	$hits   = swiftdash_table( 'hits' );
+	$dims   = swiftdash_table( 'dims' );
+	$bounds = swiftdash_day_bounds( $date );
+	$rows   = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->prepare( "SELECT LEFT(h.path, 191) AS item, COUNT(*) AS total FROM %i h WHERE h.human = 1 AND h.path <> '' AND h.created >= %s AND h.created < %s AND NOT EXISTS (SELECT 1 FROM %i n WHERE n.visitor = h.visitor AND n.human = 1 AND ( n.created > h.created OR ( n.created = h.created AND n.id > h.id ) ) AND n.created <= h.created + INTERVAL 30 MINUTE) GROUP BY item", $hits, $bounds[0], $bounds[1], $hits ),
+		ARRAY_A
+	);
+	if ( ! $rows ) {
+		return;
+	}
+	$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$dims,
+		array(
+			'day'  => $date,
+			'kind' => 'exit',
+		),
+		array( '%s', '%s' )
+	);
+	foreach ( $rows as $row ) {
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$dims,
+			array(
+				'day'   => $date,
+				'kind'  => 'exit',
+				'item'  => $row['item'],
+				'count' => (int) $row['total'],
+			),
+			array( '%s', '%s', '%s', '%d' )
+		);
+	}
+}
+
+/**
  * Hourly: refresh today's and yesterday's daily rows, prune old data.
  */
 function swiftdash_rollup() {
@@ -531,6 +580,7 @@ function swiftdash_rollup() {
 		} else {
 			$wpdb->delete( $daily, array( 'day' => $date ), array( '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
+		swiftdash_sync_exits( $date );
 	}
 
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE created < %s', $hits, gmdate( 'Y-m-d H:i:s', time() - 48 * HOUR_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -568,7 +618,7 @@ function swiftdash_privacy_content() {
 	wp_add_privacy_policy_content(
 		'SwiftWebDev Dashboard',
 		wp_kses_post(
-			'<p>' . __( 'SwiftWebDev Dashboard counts visitors, page views and sessions without cookies and without storing IP addresses or user agents. Each visit is reduced to a one-way hash of the visitor IP address and browser, mixed with a secret salt that changes every day, so a visitor cannot be recognized from one day to the next. A visit counts as a real visitor only after a sign of human activity (such as moving the mouse, scrolling, typing or touching the screen); other loads are only counted as automated visits.', 'swiftwebdev-dashboard-analytics' ) . '</p><p>' . __( 'Raw page-view rows, each with a random per-page-view id that identifies nothing, are kept for 48 hours; daily visitor totals are kept for 180 days. Daily totals per page, referring website and device type (mobile, tablet or desktop) are kept for 90 days; daily totals per AI assistant are kept for 180 days. They are counts only, are not linked to any visitor, and still no IP address or user agent is stored. All data stays in the database of this site and is not sent to any third party.', 'swiftwebdev-dashboard-analytics' ) . '</p><p>' . __( 'Requests from known AI crawlers and search crawlers (for example GPTBot, ClaudeBot or Googlebot) are recognized by the name in their user agent and added to a daily total per crawler, kept for 180 days. The user agent, IP address and requested address are not stored.', 'swiftwebdev-dashboard-analytics' ) . '</p>'
+			'<p>' . __( 'SwiftWebDev Dashboard counts visitors, page views and sessions without cookies and without storing IP addresses or user agents. Each visit is reduced to a one-way hash of the visitor IP address and browser, mixed with a secret salt that changes every day, so a visitor cannot be recognized from one day to the next. A visit counts as a real visitor only after a sign of human activity (such as moving the mouse, scrolling, typing or touching the screen); other loads are only counted as automated visits.', 'swiftwebdev-dashboard-analytics' ) . '</p><p>' . __( 'Raw page-view rows, each with a random per-page-view id that identifies nothing and the address of the page viewed, are kept for 48 hours; daily visitor totals are kept for 180 days. Daily totals per page, entry page, exit page, page not found (404), referring website and device type (mobile, tablet or desktop) are kept for 90 days; daily totals per AI assistant are kept for 180 days. They are counts only, are not linked to any visitor, and still no IP address or user agent is stored. All data stays in the database of this site and is not sent to any third party.', 'swiftwebdev-dashboard-analytics' ) . '</p><p>' . __( 'Requests from known AI crawlers and search crawlers (for example GPTBot, ClaudeBot or Googlebot) are recognized by the name in their user agent and added to a daily total per crawler, kept for 180 days. The user agent, IP address and requested address are not stored.', 'swiftwebdev-dashboard-analytics' ) . '</p>'
 		)
 	);
 }

@@ -2,6 +2,11 @@
  * SwiftWebDev Dashboard design tokens. Source of truth: docs/ux-guideline.md section 2.
  * Every component reads these; never hard-code a colour, size or radius elsewhere.
  * Scoped to .swiftdash so nothing leaks into other admin screens.
+ *
+ * Themes (1.4): the first .swiftdash block is Classic. Every other theme overrides colour tokens only,
+ * on .swiftdash[data-sd-theme="<key>"] (theme registry: includes/themes.php). "auto" repeats the
+ * Dark set inside prefers-color-scheme: dark; keep both copies identical (tools/checks/theme-check.php).
+ * Colour token values are 6-digit hex: PRO charts read them and append an alpha.
  */
 
 /* Plus Jakarta Sans, SIL Open Font License 1.1 (see ../fonts/OFL.txt). Bundled, no CDN. */
@@ -29,7 +34,7 @@
 	--sd-primary-hover: #3f49e8;
 	--sd-nav-bg: #172437;
 	--sd-bg: #f5f7fb;
-	--sd-card: #fff;
+	--sd-card: #ffffff;
 	--sd-text: #111827;
 	--sd-text-2: #5f6e85;
 	--sd-border: #e5eaf2;
@@ -54,6 +59,48 @@
 	--sd-tile-neutral: #eef1f6;
 	--sd-orange: #f97316;
 	--sd-red: #f43f5e;
+
+	/* Theme-aware roles (1.4): text on solid fills, status text, control parts, overlays */
+	--sd-on-primary: #ffffff; /* Text and icons on solid primary or danger fills. */
+	--sd-on-dark: #ffffff; /* Text on surfaces that stay dark in every theme (PRO banner, avatars). */
+	--sd-card-border: transparent; /* Card outline: none on light themes, visible on dark ones. */
+	--sd-success-text: #047857; /* Status text: readable on the matching -50 tint and on cards. */
+	--sd-warning-text: #b45309;
+	--sd-danger-text: #b91c1c;
+	--sd-info-text: #0369a1;
+	--sd-danger-strong: #991b1b; /* Alert body text on the red tint. */
+	--sd-danger-border: #fecaca;
+	--sd-danger-hover: #b91c1c;
+	--sd-blue-200: #c7cbff; /* Soft primary outline (welcome card). */
+	--sd-primary-soft: #a5abff; /* Soft primary fill (weekday bars). */
+	--sd-skeleton-a: #eef1f6;
+	--sd-skeleton-b: #f6f8fb;
+	--sd-switch-off: #cbd5e1;
+	--sd-switch-knob: #ffffff;
+	--sd-placeholder: #8a94a6;
+	--sd-check-border: #1e1e1e; /* Checkbox and select arrow: the WordPress 7 colors in Classic. */
+	--sd-check-bg: #ffffff;
+	--sd-select-arrow: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5%206l5%205%205-5%202%201-7%207-7-7%202-1z%22%20fill%3D%22%231e1e1e%22%2F%3E%3C%2Fsvg%3E");
+	--sd-backdrop: rgba(17, 24, 39, 0.45);
+	--sd-brand-lift: 0%; /* Brand marks mixed toward the text color: dim brand colors stay visible on dark cards. */
+	--sd-brand-ink-lift: 0%; /* Near-black marks (ChatGPT, X, TikTok, GitHub, Grok, Apple): 100% = text color. */
+
+	/* Fixed colours, the same in every theme */
+	--sd-shadow-ink: #0a101e; /* Shadows on the always-dark PRO banner. */
+	--sd-gold: #f2c23a; /* Yellow of the gauge mark. */
+	--sd-gold-light: #fcd34d;
+	--sd-light-surface: #ffffff; /* Light islands in every theme: the white banner button, notices */
+	--sd-light-text: #111827; /* from WordPress and other plugins (made for light screens). */
+	--sd-light-primary: #4f5bff;
+	--sd-light-primary-hover: #3f49e8;
+	--sd-avatar-0: #4f5bff; /* Letter avatars: white letter at 4.9:1 or more. */
+	--sd-avatar-1: #7c3aed;
+	--sd-avatar-2: #0369a1;
+	--sd-avatar-3: #0f766e;
+	--sd-avatar-4: #047857;
+	--sd-avatar-5: #c2410c;
+	--sd-avatar-6: #be185d;
+	--sd-avatar-7: #a21caf;
 
 	/* Type (guideline 2.2) */
 	--sd-font: "Plus Jakarta Sans", -apple-system, blinkmacsystemfont, "Segoe UI", roboto, sans-serif;
@@ -137,5 +184,123 @@
 	.swiftdash {
 		--sd-dur-fast: 0ms;
 		--sd-dur: 0ms;
+	}
+}
+
+/* ---------- Dark: layered navy surfaces (page < card < tiles), light text, tinted status colours.
+   Text pairs are 4.5:1 or more; primary is a light indigo with dark text on it (on-primary). ---------- */
+.swiftdash[data-sd-theme="dark"] {
+	color-scheme: dark;
+	--sd-primary: #8f98ff;
+	--sd-primary-hover: #aab1ff;
+	--sd-nav-bg: #0b1220;
+	--sd-bg: #0e1522;
+	--sd-card: #172031;
+	--sd-text: #e6ebf3;
+	--sd-text-2: #9daac0;
+	--sd-border: #263248;
+	--sd-border-strong: #36445e;
+	--sd-success: #34d399;
+	--sd-warning: #fbbf24;
+	--sd-danger: #f87171;
+	--sd-info: #38bdf8;
+	--sd-purple: #a78bfa;
+	--sd-blue-50: #2a3352;
+	--sd-green-50: #1b3940;
+	--sd-orange-50: #373033;
+	--sd-red-50: #372b3a;
+	--sd-purple-50: #2e3151;
+	--sd-tile-blue: #2f385a;
+	--sd-tile-green: #1d4446;
+	--sd-tile-purple: #343559;
+	--sd-tile-orange: #453733;
+	--sd-tile-red: #453042;
+	--sd-tile-neutral: #222c3f;
+	--sd-orange: #fb923c;
+	--sd-red: #fb7185;
+	--sd-on-primary: #0b1033;
+	--sd-card-border: #212c40;
+	--sd-success-text: #6ee7b7;
+	--sd-warning-text: #fcd34d;
+	--sd-danger-text: #fca5a5;
+	--sd-info-text: #7dd3fc;
+	--sd-danger-strong: #fecaca;
+	--sd-danger-border: #663c47;
+	--sd-danger-hover: #fca5a5;
+	--sd-blue-200: #414a79;
+	--sd-primary-soft: #5962a2;
+	--sd-skeleton-a: #212a3c;
+	--sd-skeleton-b: #2c3649;
+	--sd-switch-off: #44526c;
+	--sd-switch-knob: #c9d2e0;
+	--sd-placeholder: #7b889e;
+	--sd-check-border: #6b7a93;
+	--sd-check-bg: #0e1522;
+	--sd-select-arrow: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5%206l5%205%205-5%202%201-7%207-7-7%202-1z%22%20fill%3D%22%239daac0%22%2F%3E%3C%2Fsvg%3E");
+	--sd-brand-lift: 35%;
+	--sd-brand-ink-lift: 100%;
+	--sd-backdrop: rgba(2, 6, 14, 0.7);
+	--sd-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+	--sd-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.18);
+	--sd-shadow-drag: 0 2px 4px rgba(0, 0, 0, 0.3), 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Match my device: the Dark set above, copied (keep identical) ---------- */
+@media (prefers-color-scheme: dark) {
+
+	.swiftdash[data-sd-theme="auto"] {
+		color-scheme: dark;
+		--sd-primary: #8f98ff;
+		--sd-primary-hover: #aab1ff;
+		--sd-nav-bg: #0b1220;
+		--sd-bg: #0e1522;
+		--sd-card: #172031;
+		--sd-text: #e6ebf3;
+		--sd-text-2: #9daac0;
+		--sd-border: #263248;
+		--sd-border-strong: #36445e;
+		--sd-success: #34d399;
+		--sd-warning: #fbbf24;
+		--sd-danger: #f87171;
+		--sd-info: #38bdf8;
+		--sd-purple: #a78bfa;
+		--sd-blue-50: #2a3352;
+		--sd-green-50: #1b3940;
+		--sd-orange-50: #373033;
+		--sd-red-50: #372b3a;
+		--sd-purple-50: #2e3151;
+		--sd-tile-blue: #2f385a;
+		--sd-tile-green: #1d4446;
+		--sd-tile-purple: #343559;
+		--sd-tile-orange: #453733;
+		--sd-tile-red: #453042;
+		--sd-tile-neutral: #222c3f;
+		--sd-orange: #fb923c;
+		--sd-red: #fb7185;
+		--sd-on-primary: #0b1033;
+		--sd-card-border: #212c40;
+		--sd-success-text: #6ee7b7;
+		--sd-warning-text: #fcd34d;
+		--sd-danger-text: #fca5a5;
+		--sd-info-text: #7dd3fc;
+		--sd-danger-strong: #fecaca;
+		--sd-danger-border: #663c47;
+		--sd-danger-hover: #fca5a5;
+		--sd-blue-200: #414a79;
+		--sd-primary-soft: #5962a2;
+		--sd-skeleton-a: #212a3c;
+		--sd-skeleton-b: #2c3649;
+		--sd-switch-off: #44526c;
+		--sd-switch-knob: #c9d2e0;
+		--sd-placeholder: #7b889e;
+		--sd-check-border: #6b7a93;
+		--sd-check-bg: #0e1522;
+		--sd-select-arrow: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M5%206l5%205%205-5%202%201-7%207-7-7%202-1z%22%20fill%3D%22%239daac0%22%2F%3E%3C%2Fsvg%3E");
+		--sd-brand-lift: 35%;
+		--sd-brand-ink-lift: 100%;
+		--sd-backdrop: rgba(2, 6, 14, 0.7);
+		--sd-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+		--sd-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.18);
+		--sd-shadow-drag: 0 2px 4px rgba(0, 0, 0, 0.3), 0 18px 40px rgba(0, 0, 0, 0.45);
 	}
 }

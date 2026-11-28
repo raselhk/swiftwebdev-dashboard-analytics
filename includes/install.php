@@ -9,7 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SWIFTDASH_DB_VERSION', '5' );
+define( 'SWIFTDASH_DB_VERSION', '6' );
 
 /**
  * Create or update all SwiftWebDev Dashboard tables.
@@ -31,11 +31,7 @@ function swiftdash_install() {
 		dbDelta( $sql );
 	}
 
-	// Version 3 stopped storing the page path of each visit (dbDelta never drops columns).
-	$hits = $wpdb->prefix . 'swiftdash_hits';
-	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $hits, 'path' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP COLUMN path', $hits ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
-	}
+	// Version 6 keeps the page path on the raw visit again (48 hours, for exit pages); dbDelta adds the column.
 	update_option( 'swiftdash_db_version', SWIFTDASH_DB_VERSION, false );
 
 	// Install date (review notice timing). Sites updating from 1.0.0 use their oldest daily total.
@@ -64,4 +60,14 @@ function swiftdash_maybe_install() {
 	}
 }
 add_action( 'plugins_loaded', 'swiftdash_maybe_install', 20 );
+
+/**
+ * Remove the weekly event left behind by the 1.3.1 "tell Swift Web Dev" setting, which no longer exists.
+ */
+function swiftdash_clear_old_events() {
+	if ( wp_next_scheduled( 'swiftdash_usage_ping' ) ) {
+		wp_clear_scheduled_hook( 'swiftdash_usage_ping' );
+	}
+}
+add_action( 'admin_init', 'swiftdash_clear_old_events' );
 register_activation_hook( SWIFTDASH_FILE, 'swiftdash_install' );

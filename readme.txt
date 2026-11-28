@@ -4,7 +4,7 @@ Tags: analytics, statistics, ai traffic, ai crawlers, cookieless analytics
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,8 @@ The plugin is lightweight by design. The front end gets one small counter script
 * Visitors, page views and sessions for the last 7, 30 or 90 days
 * Visitors over time chart, busiest days of the week and engagement (pages per visit, visits per visitor, best day)
 * Trend versus the previous period, with a sparkline on every card
-* Top pages, referrers and devices for the selected period
+* Top pages, entry pages (where visits start), exit pages (where visits end), referrers and devices for the selected period
+* Pages not found (404): the broken addresses real visitors opened, so you can fix or redirect them
 * A views column on your Posts and Pages lists, plus a compact visitor counter widget on the classic WordPress dashboard
 * Counted on your own site, stored in your own database
 * No cookies or browser storage, and IP addresses are never saved
@@ -74,6 +75,7 @@ The plugin is lightweight by design. The front end gets one small counter script
 = 🎨 A modern admin experience =
 
 * A matching modern style for the WordPress admin menu on every admin page
+* Light or Dark theme, or Match my device to follow your computer or phone setting. Each user picks their own, and the admin menu and toolbar follow it
 * Your own logo and site name at the top of the menu
 * Search from the dashboard header: posts and pages in any status (drafts too), media, users and every admin screen, with icons, recent items and quick actions.
 * Live visitors in the WordPress toolbar while you browse your site: how many people are online now, with today's visitors, page views, AI visits, top pages and sources on hover, plus the same search from a toolbar icon. Both can be turned off in Settings.
@@ -83,11 +85,11 @@ The plugin is lightweight by design. The front end gets one small counter script
 
 = 🏆 PRO add-on =
 
-Everything described above is included in this plugin, with no limits, license keys or time restrictions. For extra reports, SwiftWebDev Dashboard PRO is a separate add-on plugin, sold and downloaded from our website: real-time visitors, countries and browsers, goals and conversions, UTM campaigns, AI assistant landing pages, traffic-spike email alerts, form and click tracking, session recordings, CSV export and weekly scheduled speed tests. [Learn more about the PRO add-on](https://swiftwebdev.com/wordpress-visitor-statistics/pro/)
+Everything described above is included in this plugin, with no limits, license keys or time restrictions. For extra reports, SwiftWebDev Dashboard PRO is a separate add-on plugin, sold and downloaded from our website: real-time visitors, countries and browsers, goals and conversions, UTM campaigns, AI assistant landing pages, traffic-spike email alerts, form and click tracking, funnels, session recordings, client reports with a share link, exports (CSV, ZIP, spreadsheet and PDF reports) and weekly scheduled speed tests. [Learn more about the PRO add-on](https://swiftwebdev.com/wordpress-visitor-statistics/pro/)
 
 = 🔒 Privacy =
 
-Free visitor stats are counted without cookies or browser storage. Each visit is identified by a one-way hash of the IP address and browser, combined with a random value that changes every day, so visitors cannot be followed from one day to the next. IP addresses and browser details are never saved. To tell people from bots, the counter script only notices that the mouse moved, the page scrolled, a key or the screen was pressed, or the page stayed open for 10 seconds; it records nothing about what was done. Raw visit records are deleted after 48 hours; daily totals of visitors and automated visits are kept for 180 days (the longest period shown, plus the period before it for comparison). Daily counts per page, referring website and device type are kept for 90 days; daily counts per AI assistant are kept for 180 days.
+Free visitor stats are counted without cookies or browser storage. Each visit is identified by a one-way hash of the IP address and browser, combined with a random value that changes every day, so visitors cannot be followed from one day to the next. IP addresses and browser details are never saved. To tell people from bots, the counter script only notices that the mouse moved, the page scrolled, a key or the screen was pressed, or the page stayed open for 10 seconds; it records nothing about what was done. Raw visit records, each with the address of the page viewed (used to find exit pages), are deleted after 48 hours; daily totals of visitors and automated visits are kept for 180 days (the longest period shown, plus the period before it for comparison). Daily counts per page, entry page, exit page, page not found (404), referring website and device type are kept for 90 days; daily counts per AI assistant are kept for 180 days.
 
 AI crawlers and search, SEO, social and uptime crawlers are recognized by the name in their user agent (for example GPTBot or Googlebot). The plugin stores only a daily total per crawler, kept for 180 days. No IP address, user agent or requested address is stored. All data stays in your WordPress database.
 
@@ -97,24 +99,17 @@ AI crawlers and search, SEO, social and uptime crawlers are recognized by the na
 
 == External services ==
 
-This plugin connects to the Swift Web Dev API for two things, and only when an administrator asks it to.
+This plugin connects to the Swift Web Dev API for one thing, and only when an administrator asks it to.
 
 **SwiftWebDev speed test service (swdashapi.swiftoutbox.com), which uses the Google PageSpeed Insights API**
 
-Used to measure the speed scores shown on the Speed & Optimize screen and the dashboard. A request is sent only when an administrator clicks "Run test". The request contains your site address, the address of the page to test (your homepage or another page of your site) and the test type (mobile or desktop). Our service checks that the page belongs to your site, then asks Google PageSpeed Insights to test it with our own Google API key and returns the result. No visitor data is sent. The service keeps the result in memory for up to 10 minutes, so a repeat test of the same page returns quickly, then discards it; test results are never saved to disk or a database. When a test runs, the service saves your site address and the time of the test, so we know which sites use the speed test.
+Used to measure the speed scores shown on the Speed & Optimize screen and the dashboard. A request is sent only when an administrator clicks "Run test". The request contains your site address, the address of the page to test (your homepage or another page of your site), the test type (mobile or desktop) and the plugin version. Our service checks that the page belongs to your site, then asks Google PageSpeed Insights to test it with our own Google API key and returns the result. No visitor data is sent. The service keeps the result in memory for up to 10 minutes, so a repeat test of the same page returns quickly, then discards it; test results are never saved to disk or a database. When a test runs, the service saves your site address, the plugin version and the time of the test, so we know which sites use the speed test.
 
 * Swift Web Dev terms of service: https://swiftwebdev.com/terms/
 * Swift Web Dev privacy policy: https://swiftwebdev.com/privacy-policy/
 * Google PageSpeed Insights: https://developers.google.com/speed/docs/insights/v5/about
 * Google terms of service: https://developers.google.com/terms
 * Google privacy policy: https://policies.google.com/privacy
-
-**Optional: tell Swift Web Dev this site uses the plugin (swdashapi.swiftoutbox.com)**
-
-Off by default. Nothing is sent unless an administrator turns on "Tell Swift Web Dev this site uses the plugin" in the plugin settings or on the welcome screen. When it is on, the plugin sends your site address and the plugin version once a week, so we know which sites use the plugin. No visitor data, user data, email address or content is sent. Turning the setting off, or deactivating the plugin, asks the service to remove your site from the list.
-
-* Swift Web Dev terms of service: https://swiftwebdev.com/terms/
-* Swift Web Dev privacy policy: https://swiftwebdev.com/privacy-policy/
 
 **Your own robots.txt and llms.txt (not an external service)**
 
@@ -136,6 +131,30 @@ All are bundled locally (nothing is loaded from a CDN) and GPL-compatible:
 
 == Frequently Asked Questions ==
 
+= Can I see visitor statistics in WordPress without Google Analytics? =
+
+Yes. The plugin counts visitors, page views and sessions on your own site and shows them in your WordPress admin, with top pages, referrers and devices. You do not need a Google account or a tracking code, and the numbers stay in your WordPress database. It does not have funnels or demographics. [How to get WordPress analytics without Google Analytics](https://swiftwebdev.com/blog/wordpress-analytics-without-google-analytics/)
+
+= Does it use cookies? =
+
+No. Visitors are counted without cookies and without browser storage. Whether your site needs a cookie banner depends on the other tools you use and on where your visitors live, so check that for your own site.
+
+= Can I see who is on my site right now? =
+
+Yes. While you are logged in and viewing your site, the toolbar shows how many people are online right now. Point at it to see today's visitors, top pages and traffic sources. You can turn it off in the plugin settings.
+
+= Can I see how many views each post has? =
+
+Yes. The Posts and Pages lists have a Views column with the views of the last 30 days, and the Top pages card on the dashboard shows your most viewed, entry and exit pages for 7, 30 or 90 days.
+
+= How do I check my PageSpeed score inside WordPress? =
+
+Open Speed & Optimize and click "Run test". You get the mobile and desktop scores for performance, accessibility, best practices and SEO, the Core Web Vitals, and a list of what to fix in plain English. You can test your homepage or any other page of your site.
+
+= Is my robots.txt blocking AI search? =
+
+The AI access check on the dashboard reads your robots.txt and tells you whether AI search crawlers such as OAI-SearchBot and PerplexityBot are allowed in, and whether training crawlers such as GPTBot are. It only reports what it finds; it never changes your robots.txt.
+
 = Does the plugin slow down my site? =
 
 The visitor counter is a small script that sends one request when a page has loaded and one more when it sees a person (see the next question). The plugin adds nothing else to your front end.
@@ -154,7 +173,7 @@ No. Speed tests run through the SwiftWebDev speed test service with our own key.
 
 = Can I still use the normal WordPress dashboard? =
 
-Yes. The WordPress Dashboard menu item is not changed. You can also open your user menu in the plugin and choose "Classic WordPress dashboard". "Open SWD Dashboard after login" is off by default; you can turn it on in the plugin settings.
+Yes. The WordPress Dashboard menu item is not changed. You can also open your user menu in the plugin and choose "Classic WP dashboard". "Open SWD Dashboard after login" is off by default; you can turn it on in the plugin settings.
 
 = How do I see traffic from ChatGPT in WordPress? =
 
@@ -199,6 +218,18 @@ Last week's visitors, page views and sessions compared with the week before, you
 11. Improvement areas: what to fix for Performance, Accessibility, Best practices and SEO, each in its own tab with plain-English advice.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: Dark theme and Match my device (follows your device's light or dark setting). Each user picks a theme in Settings > Appearance or from the user menu; it applies at once, and the admin menu and the front-end toolbar follow it.
+* New: entry pages and exit pages. The Top pages card has tabs Top pages, Entry pages and Exit pages.
+* New: a "Pages not found (404)" card lists the broken addresses real visitors opened, with the number of hits.
+* Changed: the address of each page view is kept on the raw visit record for 48 hours (it was not stored before) so exit pages can be found; daily counts per page stay 90 days. See Privacy.
+* Removed: the optional "Tell Swift Web Dev this site uses the plugin" setting and its weekly request. The plugin no longer sends anything on a schedule.
+* Changed: a speed test now also sends the plugin version, so we can tell which versions are in use (see External services).
+* Improved: when counting started during the previous period, the cards say "No earlier data to compare" instead of a change worked out from a few days.
+* Improved: near-black brand logos (ChatGPT, X, TikTok, GitHub, Grok, Apple) stay visible on dark backgrounds.
+* Improved: more answers in the FAQ.
+* Developers: new `swiftdash_themes` filter, `swiftdash_settings_sections` action and `swiftdash:theme` JavaScript event for add-ons.
 
 = 1.3.1 =
 * New: optional "Tell Swift Web Dev this site uses the plugin" setting. Off by default; when on, it sends only your site address and the plugin version once a week.
