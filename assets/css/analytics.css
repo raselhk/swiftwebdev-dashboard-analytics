@@ -198,6 +198,11 @@
 	fill: var(--sd-primary-hover);
 }
 
+/* Today is still running: a lighter bar (its line segment is dashed). */
+.sd-an-trend__bar--today {
+	opacity: 0.4;
+}
+
 .sd-an-trend__line {
 	color: var(--sd-orange);
 	pointer-events: none;
@@ -252,7 +257,7 @@
 	display: block;
 	height: 100%;
 	border-radius: inherit;
-	background: #a5abff;
+	background: var(--sd-primary-soft);
 }
 
 .sd-an-weekdays li.is-best .sd-an-weekdays__day,

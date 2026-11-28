@@ -10,8 +10,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Register the insight widgets in their own area below the 1.0 cards. Top pages steps aside
- * when an add-on shows its own Top Pages card. All follow the selected period.
+ * Register the insight widgets in their own area below the 1.0 cards. When an add-on shows its own
+ * Top pages card, ours keeps only the entry and exit tabs. All follow the selected period.
  */
 function swiftdash_insights_register_widgets() {
 	$range   = swiftdash_analytics_range();
@@ -19,6 +19,7 @@ function swiftdash_insights_register_widgets() {
 		'insight-pages'     => array( __( 'Top pages', 'swiftwebdev-dashboard-analytics' ), __( 'The pages people view most.', 'swiftwebdev-dashboard-analytics' ), 'swiftdash_render_top_pages_widget' ),
 		'insight-referrers' => array( __( 'Referrers', 'swiftwebdev-dashboard-analytics' ), __( 'Other websites that send you visitors.', 'swiftwebdev-dashboard-analytics' ), 'swiftdash_render_referrers_widget' ),
 		'insight-devices'   => array( __( 'Devices', 'swiftwebdev-dashboard-analytics' ), __( 'Visits from phones, tablets and computers.', 'swiftwebdev-dashboard-analytics' ), 'swiftdash_render_devices_widget' ),
+		'insight-404'       => array( __( 'Pages not found (404)', 'swiftwebdev-dashboard-analytics' ), __( 'Broken addresses that real visitors tried to open.', 'swiftwebdev-dashboard-analytics' ), 'swiftdash_render_404_widget' ),
 	);
 	$order   = 10;
 	foreach ( $widgets as $id => $w ) {
@@ -32,13 +33,34 @@ function swiftdash_insights_register_widgets() {
 				'span'        => 6,
 				'render'      => $w[2],
 				'days'        => $range,
-				'replaced_by' => 'insight-pages' === $id ? 'top-pages' : '',
 			)
 		);
 		$order += 10;
 	}
 }
 add_action( 'swiftdash_register_widgets', 'swiftdash_insights_register_widgets' );
+
+/**
+ * True when an add-on shows its own Top pages card on the dashboard (widget id top-pages).
+ *
+ * @return bool
+ */
+function swiftdash_addon_top_pages() {
+	$registry = swiftdash_widget_registry();
+	return isset( $registry['top-pages'] ) && 'dashboard' === $registry['top-pages']['screen'] && is_callable( $registry['top-pages']['render'] );
+}
+
+/**
+ * With an add-on Top pages card, this card keeps only what that one lacks: entry and exit pages.
+ */
+function swiftdash_insights_pages_title() {
+	$registry = &swiftdash_widget_registry();
+	if ( isset( $registry['insight-pages'] ) && swiftdash_addon_top_pages() ) {
+		$registry['insight-pages']['title']       = __( 'Entry and exit pages', 'swiftwebdev-dashboard-analytics' );
+		$registry['insight-pages']['description'] = __( 'Where visits start and where they end.', 'swiftwebdev-dashboard-analytics' );
+	}
+}
+add_action( 'swiftdash_register_widgets', 'swiftdash_insights_pages_title', 99 );
 
 /**
  * Insight widget styles on the dashboard.
@@ -48,6 +70,9 @@ add_action( 'swiftdash_register_widgets', 'swiftdash_insights_register_widgets' 
 function swiftdash_insights_assets( $screen_key ) {
 	if ( 'dashboard' === $screen_key ) {
 		wp_enqueue_style( 'swiftdash-insights', SWIFTDASH_URL . 'assets/css/insights.css', array( 'swiftdash-app' ), SWIFTDASH_VERSION );
+		// The Top pages tabs reuse the tab component of "Improvement areas" (styles in speed.css).
+		wp_enqueue_style( 'swiftdash-speed', SWIFTDASH_URL . 'assets/css/speed.css', array( 'swiftdash-app' ), SWIFTDASH_VERSION );
+		wp_enqueue_script( 'swiftdash-pages', SWIFTDASH_URL . 'assets/js/pages.js', array(), SWIFTDASH_VERSION, true );
 	}
 }
 add_action( 'swiftdash_enqueue_assets', 'swiftdash_insights_assets' );
@@ -176,27 +201,137 @@ function swiftdash_display_path( $path ) {
 }
 
 /**
- * Top pages: path and post title (looked up for the shown rows only).
+ * The reverse of swiftdash_display_path(): a path as people type or see it ("/shop/") in the stored form
+ * ("/folder/shop/") when the site lives in a subfolder. A path that already starts with the folder stays as is,
+ * so both forms work wherever a path is typed, filtered or linked.
+ *
+ * @param string $path URL path.
+ * @return string
+ */
+function swiftdash_stored_path( $path ) {
+	$path = (string) $path;
+	$home = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+	if ( '' === $home || 0 !== strpos( $path, '/' ) || 0 === strpos( $path . '/', $home . '/' ) ) {
+		return $path;
+	}
+	return $home . $path;
+}
+
+/**
+ * Top pages card: tabs Top pages, Entry pages and Exit pages (the same tab markup as "Improvement areas").
  *
  * @param array $widget Widget args (days).
  */
 function swiftdash_render_top_pages_widget( $widget ) {
 	$days = (int) $widget['days'];
-	$top  = swiftdash_get_top( 'page', $days, 8 );
+	$tabs = array(
+		'page'  => array(
+			__( 'Top pages', 'swiftwebdev-dashboard-analytics' ),
+			__( 'Page totals are collected from the next visit on.', 'swiftwebdev-dashboard-analytics' ),
+		),
+		'entry' => array(
+			__( 'Entry pages', 'swiftwebdev-dashboard-analytics' ),
+			__( 'The page a visit starts on. Entry pages are collected from the next visit on.', 'swiftwebdev-dashboard-analytics' ),
+		),
+		'exit'  => array(
+			__( 'Exit pages', 'swiftwebdev-dashboard-analytics' ),
+			__( 'The last page of a visit. Exit pages are collected from the next visit on.', 'swiftwebdev-dashboard-analytics' ),
+		),
+	);
+	if ( swiftdash_addon_top_pages() ) {
+		unset( $tabs['page'] );
+	}
+	$id   = wp_unique_id( 'sd-pages-' );
+	$head = '';
+	$body = '';
+	$i    = 0;
+	foreach ( $tabs as $kind => $tab ) {
+		$on    = 0 === $i++;
+		$head .= sprintf(
+			'<button type="button" class="sd-speed-tab" role="tab" id="%1$s-tab-%2$s" aria-controls="%1$s-panel-%2$s" aria-selected="%3$s" tabindex="%4$d">%5$s</button>',
+			esc_attr( $id ),
+			esc_attr( $kind ),
+			$on ? 'true' : 'false',
+			$on ? 0 : -1,
+			esc_html( $tab[0] )
+		);
+		$body .= sprintf( '<div class="sd-speed-panel" role="tabpanel" id="%1$s-panel-%2$s" aria-labelledby="%1$s-tab-%2$s" tabindex="0"%3$s>', esc_attr( $id ), esc_attr( $kind ), $on ? '' : ' hidden' );
+		ob_start();
+		swiftdash_render_pages_list( $kind, $days, $tab[1] );
+		$body .= ob_get_clean() . '</div>';
+	}
+	printf(
+		'<div class="sd-speed-tabs" role="tablist" aria-label="%s" data-sd-tabs>%s</div>%s',
+		esc_attr__( 'Page lists', 'swiftwebdev-dashboard-analytics' ),
+		$head, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
+		$body // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
+	);
+}
+
+/**
+ * Ranked list of pages for one kind (page, entry or exit): post title and path.
+ *
+ * @param string $kind Dimension kind.
+ * @param int    $days Period in days.
+ * @param string $help Empty-state help line.
+ */
+function swiftdash_render_pages_list( $kind, $days, $help ) {
+	$top = swiftdash_get_top( $kind, $days, 8 );
 	if ( ! $top ) {
-		swiftdash_insights_empty( $days, __( 'Page totals are collected from the next visit on.', 'swiftwebdev-dashboard-analytics' ) );
+		swiftdash_insights_empty( $days, $help );
 		return;
 	}
 	$rows = array();
 	foreach ( $top as $t ) {
-		$title  = swiftdash_path_title( $t['item'] );
-		$path   = swiftdash_display_path( $t['item'] );
+		$title = swiftdash_path_title( $t['item'] );
+		$path  = swiftdash_display_path( $t['item'] );
+		if ( 'page' === $kind ) {
+			$value = swiftdash_insights_count( $t['count'], true );
+		} elseif ( 'entry' === $kind ) {
+			/* translators: %s: number of visits that started on the page. */
+			$value = sprintf( _n( '%s entry', '%s entries', $t['count'], 'swiftwebdev-dashboard-analytics' ), number_format_i18n( $t['count'] ) );
+		} else {
+			/* translators: %s: number of visits that ended on the page. */
+			$value = sprintf( _n( '%s exit', '%s exits', $t['count'], 'swiftwebdev-dashboard-analytics' ), number_format_i18n( $t['count'] ) );
+		}
 		$rows[] = array(
 			'label' => '' !== $title ? $title : $path,
 			'meta'  => '' !== $title ? $path : '',
 			'icon'  => '',
 			'count' => $t['count'],
-			'value' => swiftdash_insights_count( $t['count'], true ),
+			'value' => $value,
+		);
+	}
+	swiftdash_insights_list( $rows );
+}
+
+/**
+ * Pages not found: addresses that real visitors opened and got a 404 for.
+ *
+ * @param array $widget Widget args (days).
+ */
+function swiftdash_render_404_widget( $widget ) {
+	$days = (int) $widget['days'];
+	$top  = swiftdash_get_top( '404', $days, 8 );
+	if ( ! $top ) {
+		$stats = swiftdash_analytics_stats( $days );
+		if ( empty( $stats['has_data'] ) ) {
+			swiftdash_render_report_empty();
+			return;
+		}
+		echo '<p class="sd-an-kpi__empty">' . esc_html__( 'No broken addresses were hit', 'swiftwebdev-dashboard-analytics' ) . '</p>';
+		echo '<p class="sd-field__help">' . esc_html__( 'When a real visitor opens an address that does not exist, it is listed here so you can fix or redirect it.', 'swiftwebdev-dashboard-analytics' ) . '</p>';
+		return;
+	}
+	$rows = array();
+	foreach ( $top as $t ) {
+		$rows[] = array(
+			'label' => swiftdash_display_path( $t['item'] ),
+			'meta'  => '',
+			'icon'  => '',
+			'count' => $t['count'],
+			/* translators: %s: number of times a missing page was opened. */
+			'value' => sprintf( _n( '%s hit', '%s hits', $t['count'], 'swiftwebdev-dashboard-analytics' ), number_format_i18n( $t['count'] ) ),
 		);
 	}
 	swiftdash_insights_list( $rows );

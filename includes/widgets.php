@@ -399,7 +399,7 @@ function swiftdash_render_upgrade( $screen_key = 'dashboard' ) {
 		array( __( 'Countries, browsers and new visitors', 'swiftwebdev-dashboard-analytics' ), 'globe-hemisphere-west-fill' ),
 		array( __( 'Form and click tracking', 'swiftwebdev-dashboard-analytics' ), 'cursor-click-fill' ),
 		array( __( 'Session recordings with private fields hidden', 'swiftwebdev-dashboard-analytics' ), 'monitor-play-fill' ),
-		array( __( 'Custom date ranges and CSV export', 'swiftwebdev-dashboard-analytics' ), 'calendar-dots-fill' ),
+		array( __( 'Custom date ranges and exports: CSV, ZIP, spreadsheet (ODS) and PDF reports', 'swiftwebdev-dashboard-analytics' ), 'export-fill' ),
 		array( __( 'Weekly speed tests with email alerts', 'swiftwebdev-dashboard-analytics' ), 'gauge-fill' ),
 		array( __( 'Bots and crawlers email alerts', 'swiftwebdev-dashboard-analytics' ), 'robot-fill' ),
 	);

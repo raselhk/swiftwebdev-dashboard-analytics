@@ -25,6 +25,9 @@
 			}
 		}
 		base.t = document.title.slice( 0, 200 );
+		if ( cfg.nf ) {
+			base.n = 1;
+		}
 	} catch ( e ) {}
 	if ( ! base.i ) {
 		return;
@@ -93,7 +96,7 @@
 		}
 	};
 
-	post( { i: id, p: base.p, r: base.r, u: base.u, m: base.m, c: base.c, t: base.t } );
+	post( { i: id, p: base.p, r: base.r, u: base.u, m: base.m, c: base.c, t: base.t, n: base.n } );
 	for ( i = 0; i < evs.length; i++ ) {
 		addEventListener( evs[ i ], confirm, { capture: true, passive: true } );
 	}

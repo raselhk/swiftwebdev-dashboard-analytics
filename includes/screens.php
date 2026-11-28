@@ -192,7 +192,7 @@ function swiftdash_render_screen() {
 	swiftdash_setup_widgets();
 
 	?>
-	<div class="swiftdash sd-app">
+	<div class="swiftdash sd-app" data-sd-theme="<?php echo esc_attr( swiftdash_user_theme() ); ?>">
 		<a class="sd-skip" href="#sd-content"><?php esc_html_e( 'Skip to main content', 'swiftwebdev-dashboard-analytics' ); ?></a>
 		<div class="sd-main">
 			<?php swiftdash_render_header(); ?>
@@ -319,8 +319,34 @@ function swiftdash_screen_settings( $screen ) {
 	$help_id   = $last ? 'sd-weekly-report-help sd-weekly-report-last' : 'sd-weekly-report-help';
 	swiftdash_render_page_header( $screen['title'], $screen['description'] );
 	$welcome = swiftdash_render_welcome();
+
+	/**
+	 * Filters the section links of the Settings screen nav: card element id => short label, in page order.
+	 * Add-ons add one entry for each card they print on swiftdash_settings_sections.
+	 *
+	 * @param array $sections Section links.
+	 */
+	$sections = (array) apply_filters(
+		'swiftdash_settings_nav',
+		array(
+			'sd-general'    => __( 'General', 'swiftwebdev-dashboard-analytics' ),
+			'sd-appearance' => __( 'Appearance', 'swiftwebdev-dashboard-analytics' ),
+		)
+	);
 	?>
-	<form class="sd-card sd-form" data-sd-settings-form novalidate>
+	<div class="sd-settings">
+	<nav class="sd-settings__nav" aria-label="<?php esc_attr_e( 'Settings sections', 'swiftwebdev-dashboard-analytics' ); ?>" data-sd-settings-nav>
+		<ul class="sd-settings__links">
+			<?php foreach ( $sections as $id => $label ) : ?>
+				<li><a class="sd-settings__link" href="<?php echo esc_url( '#' . sanitize_key( $id ) ); ?>"><?php echo esc_html( $label ); ?></a></li>
+			<?php endforeach; ?>
+		</ul>
+	</nav>
+	<div class="sd-settings__cards">
+	<form class="sd-card sd-form" id="sd-general" data-sd-settings-form aria-labelledby="sd-general-title" novalidate>
+		<div class="sd-card__head">
+			<h2 class="sd-card__title" id="sd-general-title"><?php esc_html_e( 'General', 'swiftwebdev-dashboard-analytics' ); ?></h2>
+		</div>
 		<div class="sd-card__body sd-form__fields">
 			<div class="sd-field sd-field--switch<?php echo $welcome ? ' sd-field--highlight' : ''; ?>">
 				<input type="checkbox" class="sd-switch" id="sd-open-after-login" name="open_after_login" aria-describedby="sd-open-after-login-help" <?php checked( swiftdash_setting( 'open_after_login' ) ); ?>>
@@ -348,13 +374,6 @@ function swiftdash_screen_settings( $screen ) {
 				<div>
 					<label class="sd-field__label" for="sd-toolbar-search"><?php esc_html_e( 'Show search in the toolbar', 'swiftwebdev-dashboard-analytics' ); ?></label>
 					<p class="sd-field__help" id="sd-toolbar-search-help"><?php esc_html_e( 'Adds a search icon next to your name in the top bar while you view your site. It finds posts, pages, media, users and admin screens, and replaces the WordPress site search there.', 'swiftwebdev-dashboard-analytics' ); ?></p>
-				</div>
-			</div>
-			<div class="sd-field sd-field--switch">
-				<input type="checkbox" class="sd-switch" id="sd-share-usage" name="share_usage" aria-describedby="sd-share-usage-help" <?php checked( swiftdash_setting( 'share_usage' ) ); ?>>
-				<div>
-					<label class="sd-field__label" for="sd-share-usage"><?php esc_html_e( 'Tell Swift Web Dev this site uses the plugin', 'swiftwebdev-dashboard-analytics' ); ?></label>
-					<p class="sd-field__help" id="sd-share-usage-help"><?php esc_html_e( 'Off by default. When on, the plugin sends your site address and the plugin version to Swift Web Dev once a week, so we know which sites use it. Nothing else is sent. Turn it off any time and your site is removed from our list.', 'swiftwebdev-dashboard-analytics' ); ?></p>
 				</div>
 			</div>
 			<div class="sd-field">
@@ -408,6 +427,17 @@ function swiftdash_screen_settings( $screen ) {
 			<button type="submit" class="sd-btn sd-btn--primary" disabled><?php esc_html_e( 'Save changes', 'swiftwebdev-dashboard-analytics' ); ?></button>
 		</footer>
 	</form>
+	<?php
+	swiftdash_render_theme_card();
+
+	/**
+	 * Fires after the free settings cards. Add-ons print their own cards and forms here; they save
+	 * through their own REST routes, never through the swiftdash_settings option.
+	 */
+	do_action( 'swiftdash_settings_sections' );
+	?>
+	</div>
+	</div>
 	<?php
 }
 
@@ -483,3 +513,28 @@ function swiftdash_render_confirm_dialog() {
 	</dialog>
 	<?php
 }
+
+/**
+ * Version every script and style of this plugin (and of add-ons that register their folder) by the file's
+ * modified time, so a browser or CDN never keeps an old copy after an update that changed the file.
+ *
+ * @param string $src Asset URL.
+ * @return string
+ */
+function swiftdash_asset_version( $src ) {
+	/**
+	 * Filters the asset folders handled here.
+	 *
+	 * @param array $roots Base URL => directory path, both with a trailing slash.
+	 */
+	$roots = apply_filters( 'swiftdash_asset_roots', array( SWIFTDASH_URL => SWIFTDASH_DIR ) );
+	foreach ( $roots as $url => $dir ) {
+		if ( is_string( $src ) && 0 === strpos( $src, $url ) ) {
+			$file = $dir . strtok( substr( $src, strlen( $url ) ), '?#' );
+			return is_file( $file ) ? add_query_arg( 'ver', filemtime( $file ), $src ) : $src;
+		}
+	}
+	return $src;
+}
+add_filter( 'script_loader_src', 'swiftdash_asset_version' );
+add_filter( 'style_loader_src', 'swiftdash_asset_version' );

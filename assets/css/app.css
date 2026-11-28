@@ -90,8 +90,15 @@
 	display: none;
 }
 
+/* Notices from WordPress and other plugins are made for light screens (many set their own dark text):
+   they stay light islands in every theme, with links in the light primary. */
 .swiftdash .sd-wrap > .notice {
+	--sd-primary: var(--sd-light-primary);
+	--sd-primary-hover: var(--sd-light-primary-hover);
 	margin: 0;
+	background-color: var(--sd-light-surface);
+	color: var(--sd-light-text);
+	color-scheme: light;
 }
 
 /* ---------- Header ---------- */
@@ -347,19 +354,19 @@
 	height: 36px;
 	overflow: hidden;
 	border-radius: 50%;
-	background: var(--sd-avatar, var(--sd-primary));
-	color: #fff;
+	background: var(--sd-avatar, var(--sd-avatar-0));
+	color: var(--sd-on-dark);
 	font-weight: var(--sd-fw-bold);
 	text-transform: uppercase;
 }
 
-.sd-user__avatar--1 { --sd-avatar: var(--sd-purple); }
-.sd-user__avatar--2 { --sd-avatar: #0369a1; }
-.sd-user__avatar--3 { --sd-avatar: #0f766e; }
-.sd-user__avatar--4 { --sd-avatar: #047857; }
-.sd-user__avatar--5 { --sd-avatar: #c2410c; }
-.sd-user__avatar--6 { --sd-avatar: #be185d; }
-.sd-user__avatar--7 { --sd-avatar: #a21caf; }
+.sd-user__avatar--1 { --sd-avatar: var(--sd-avatar-1); }
+.sd-user__avatar--2 { --sd-avatar: var(--sd-avatar-2); }
+.sd-user__avatar--3 { --sd-avatar: var(--sd-avatar-3); }
+.sd-user__avatar--4 { --sd-avatar: var(--sd-avatar-4); }
+.sd-user__avatar--5 { --sd-avatar: var(--sd-avatar-5); }
+.sd-user__avatar--6 { --sd-avatar: var(--sd-avatar-6); }
+.sd-user__avatar--7 { --sd-avatar: var(--sd-avatar-7); }
 
 .sd-user__photo {
 	position: absolute;
@@ -442,8 +449,8 @@
 	flex-direction: column;
 	min-width: 0;
 	background: var(--sd-card);
-	/* Transparent border keeps the card outlined in forced-colors mode. */
-	border: var(--sd-border-w) solid transparent;
+	/* Transparent on light themes; it still outlines the card in forced-colors mode. */
+	border: var(--sd-border-w) solid var(--sd-card-border);
 	border-radius: var(--sd-radius-card);
 	box-shadow: var(--sd-shadow-card);
 }
@@ -583,12 +590,12 @@
 
 .swiftdash .sd-btn--primary {
 	background: var(--sd-primary);
-	color: #fff;
+	color: var(--sd-on-primary);
 }
 
 .swiftdash .sd-btn--primary:hover {
 	background: var(--sd-primary-hover);
-	color: #fff;
+	color: var(--sd-on-primary);
 }
 
 .swiftdash .sd-btn--secondary {
@@ -625,17 +632,18 @@
 
 .swiftdash .sd-btn--danger {
 	background: var(--sd-danger);
-	color: #fff;
+	color: var(--sd-on-primary);
 }
 
 .swiftdash .sd-btn--danger:hover {
-	background: #b91c1c;
-	color: #fff;
+	background: var(--sd-danger-hover);
+	color: var(--sd-on-primary);
 }
 
+/* White button for the always-dark PRO banner. */
 .swiftdash .sd-btn--light {
-	background: #fff;
-	color: var(--sd-primary);
+	background: var(--sd-light-surface);
+	color: var(--sd-light-primary);
 }
 
 .swiftdash .sd-btn:disabled,
@@ -712,6 +720,10 @@
 }
 
 .swiftdash .sd-select {
+	background-image: var(--sd-select-arrow);
+}
+
+.swiftdash .sd-select {
 	width: auto;
 	padding-right: 32px;
 }
@@ -719,12 +731,13 @@
 .swiftdash .sd-input:focus,
 .swiftdash .sd-select:focus {
 	border-color: var(--sd-primary);
+	color: var(--sd-text);
 	box-shadow: 0 0 0 3px var(--sd-blue-50);
 	outline: none;
 }
 
 .swiftdash .sd-input::placeholder {
-	color: #8a94a6;
+	color: var(--sd-placeholder);
 }
 
 .swiftdash .sd-input[aria-invalid="true"] {
@@ -798,7 +811,7 @@
 	margin: 2px 0 0;
 	border: 0;
 	border-radius: var(--sd-radius-pill);
-	background: #cbd5e1;
+	background: var(--sd-switch-off);
 	cursor: pointer;
 	transition: background var(--sd-dur) var(--sd-ease);
 }
@@ -812,12 +825,16 @@
 	height: 16px;
 	margin: 0;
 	border-radius: 50%;
-	background: #fff;
+	background: var(--sd-switch-knob);
 	transition: transform var(--sd-dur) var(--sd-ease);
 }
 
 .swiftdash input.sd-switch:checked {
 	background: var(--sd-primary);
+}
+
+.swiftdash input.sd-switch:checked::before {
+	background: var(--sd-on-primary);
 }
 
 .swiftdash input.sd-switch:checked::before {
@@ -850,6 +867,12 @@
 	cursor: pointer;
 }
 
+/* Core checkboxes (not checked, not focused) on the theme surface; core draws the checked state. */
+.swiftdash input[type="checkbox"]:not(.sd-switch, :checked, :focus) {
+	border-color: var(--sd-check-border);
+	background-color: var(--sd-check-bg);
+}
+
 /* ---------- Badges + status ---------- */
 .sd-badge {
 	display: inline-flex;
@@ -879,10 +902,10 @@
 	height: 14px;
 }
 
-.sd-status--success { background: var(--sd-green-50); color: #047857; }
-.sd-status--warning { background: var(--sd-orange-50); color: #b45309; }
-.sd-status--danger { background: var(--sd-red-50); color: #b91c1c; }
-.sd-status--info { background: var(--sd-blue-50); color: #0369a1; }
+.sd-status--success { background: var(--sd-green-50); color: var(--sd-success-text); }
+.sd-status--warning { background: var(--sd-orange-50); color: var(--sd-warning-text); }
+.sd-status--danger { background: var(--sd-red-50); color: var(--sd-danger-text); }
+.sd-status--info { background: var(--sd-blue-50); color: var(--sd-info-text); }
 .sd-status--neutral { background: var(--sd-bg); color: var(--sd-text-2); }
 
 /* ---------- KPI card ---------- */
@@ -953,8 +976,8 @@
 	height: 13px;
 }
 
-.sd-trend--good { background: var(--sd-green-50); color: #047857; }
-.sd-trend--bad { background: var(--sd-red-50); color: #b91c1c; }
+.sd-trend--good { background: var(--sd-green-50); color: var(--sd-success-text); }
+.sd-trend--bad { background: var(--sd-red-50); color: var(--sd-danger-text); }
 .sd-trend--flat { background: var(--sd-bg); color: var(--sd-text-2); }
 
 /* ---------- Tooltip ---------- */
@@ -986,7 +1009,7 @@
 	padding: var(--sd-space-2) var(--sd-space-3);
 	border-radius: var(--sd-radius-control);
 	background: var(--sd-text);
-	color: #fff;
+	color: var(--sd-card);
 	font-size: var(--sd-fs-help);
 	font-weight: var(--sd-fw-regular);
 	line-height: 1.4;
@@ -1078,6 +1101,335 @@
 
 .sd-notes {
 	width: 300px;
+}
+
+/* ---------- Theme picker: swatch tiles (Settings > Appearance) and the quick switch (user menu) ---------- */
+/* Preview: the theme's page color (--sd-sw-1) holding a card (--sd-sw-2) with an accent bar (--sd-sw-3). */
+.swiftdash .sd-theme__preview {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 16 / 10;
+	border-radius: var(--sd-radius-control);
+	background: var(--sd-sw-1);
+	box-shadow: inset 0 0 0 var(--sd-border-w) color-mix(in srgb, var(--sd-text) 12%, transparent);
+}
+
+.swiftdash .sd-theme__preview::before {
+	content: "";
+	position: absolute;
+	inset: 24% 0 0 16%;
+	border-radius: 6px 0 0;
+	background: var(--sd-sw-2);
+	box-shadow: 0 0 0 var(--sd-border-w) color-mix(in srgb, var(--sd-text-2) 18%, transparent), 0 4px 10px color-mix(in srgb, var(--sd-shadow-ink) 14%, transparent);
+}
+
+.swiftdash .sd-theme__preview::after {
+	content: "";
+	position: absolute;
+	top: calc(24% + 12%);
+	left: calc(16% + 9%);
+	width: 34%;
+	height: 10%;
+	border-radius: var(--sd-radius-pill);
+	background: var(--sd-sw-3);
+	box-shadow: 0 calc(var(--sd-sw-gap, 14px)) 0 0 color-mix(in srgb, var(--sd-sw-3) 30%, var(--sd-sw-2));
+}
+
+/* Match my device: light half and dark half (swatch: light page, dark page, accent). The card's split
+   sits on the preview's middle: the card starts at 16%, so 50% is (50 - 16) / 84 of its width. */
+.swiftdash .sd-theme--auto .sd-theme__preview {
+	background: linear-gradient(90deg, var(--sd-sw-1) 50%, var(--sd-sw-2) 50%);
+}
+
+.swiftdash .sd-theme--auto .sd-theme__preview::before {
+	background: linear-gradient(90deg, var(--sd-light-surface) 40.48%, color-mix(in srgb, var(--sd-sw-2) 94%, var(--sd-light-surface)) 40.48%);
+}
+
+.swiftdash .sd-theme--auto .sd-theme__preview::after {
+	box-shadow: 0 var(--sd-sw-gap, 14px) 0 0 color-mix(in srgb, var(--sd-sw-3) 45%, transparent);
+}
+
+.swiftdash .sd-themes {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.swiftdash .sd-themes > legend {
+	max-width: 72ch;
+	margin-bottom: var(--sd-space-4);
+	padding: 0;
+}
+
+.swiftdash .sd-themes__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: var(--sd-space-3);
+	max-width: 960px;
+}
+
+.swiftdash .sd-theme {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--sd-space-2);
+	padding: var(--sd-space-2) var(--sd-space-2) var(--sd-space-3);
+	border: var(--sd-border-w) solid var(--sd-border);
+	border-radius: 12px;
+	background: var(--sd-card);
+	cursor: pointer;
+	transition: border-color var(--sd-dur-fast) var(--sd-ease), box-shadow var(--sd-dur-fast) var(--sd-ease), transform var(--sd-dur-fast) var(--sd-ease);
+}
+
+.swiftdash .sd-theme:hover {
+	border-color: var(--sd-border-strong);
+	transform: translateY(-1px);
+}
+
+.swiftdash .sd-theme:has(:checked) {
+	border-color: var(--sd-primary);
+	box-shadow: 0 0 0 1px var(--sd-primary);
+}
+
+.swiftdash .sd-theme:has(:focus-visible) {
+	outline: 2px solid var(--sd-primary);
+	outline-offset: 2px;
+}
+
+/* The radio stays in the page for keyboard and screen readers; the tile shows its state. */
+.swiftdash .sd-theme__input {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.swiftdash .sd-theme__label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sd-space-2);
+	padding: 0 var(--sd-space-1);
+	font-weight: var(--sd-fw-semibold);
+	color: var(--sd-text);
+}
+
+/* Check mark on the chosen tile. */
+.swiftdash .sd-theme__check {
+	display: none;
+	width: 18px;
+	height: 18px;
+	color: var(--sd-primary);
+}
+
+.swiftdash .sd-theme:has(:checked) .sd-theme__check {
+	display: block;
+}
+
+/* Phones: a compact grid, three small tiles per row. */
+@media (max-width: 600px) {
+
+	.swiftdash .sd-themes__grid {
+		grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+		gap: var(--sd-space-2);
+	}
+
+	.swiftdash .sd-theme {
+		--sd-sw-gap: 8px;
+		gap: var(--sd-space-1);
+		padding: 6px 6px var(--sd-space-2);
+		border-radius: 10px;
+	}
+
+	.swiftdash .sd-theme__label {
+		font-size: var(--sd-fs-label);
+	}
+
+	.swiftdash .sd-theme__check {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+/* ---------- Settings screen: section nav ---------- */
+/* Wide screens: the cards, with a sticky list of section links on the right. Up to 1100px: a sticky
+   row of chips above the cards that scrolls sideways. app.js marks the card in view (aria-current). */
+.swiftdash .sd-settings {
+	--sd-settings-top: calc(var(--wp-admin--admin-bar--height, 32px) + var(--sd-header-h));
+	--sd-settings-gap: var(--sd-space-4);
+	display: grid;
+	/* Cards no wider than the theme tiles need, so the links sit right beside them. */
+	grid-template-columns: minmax(0, 960px) 200px;
+	gap: var(--sd-space-6);
+	align-items: start;
+}
+
+.swiftdash .sd-settings__cards {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sd-space-6);
+	min-width: 0;
+}
+
+/* Anchor jumps and keyboard focus stop below the sticky header (and the chip row), not under it.
+   WordPress already pads the page scroll by the admin bar height (html scroll-padding-top), so that part is left out. */
+.swiftdash .sd-settings__cards * {
+	scroll-margin-top: calc(var(--sd-settings-top) + var(--sd-settings-gap) - var(--wp-admin--admin-bar--height, 0px));
+}
+
+.swiftdash .sd-settings__nav {
+	grid-column: 2;
+	grid-row: 1;
+	position: sticky;
+	top: calc(var(--sd-settings-top) + var(--sd-space-6));
+	padding: var(--sd-space-2);
+	background: var(--sd-card);
+	border: var(--sd-border-w) solid var(--sd-card-border);
+	border-radius: var(--sd-radius-card);
+	box-shadow: var(--sd-shadow-card);
+}
+
+.swiftdash .sd-settings__links {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sd-space-1);
+}
+
+.swiftdash .sd-settings__links > li {
+	margin: 0;
+}
+
+.swiftdash .sd-settings__link {
+	display: flex;
+	align-items: center;
+	min-height: 38px;
+	padding: 0 var(--sd-space-3);
+	border-radius: var(--sd-radius-control);
+	color: var(--sd-text-2);
+	font-weight: var(--sd-fw-medium);
+	white-space: nowrap;
+	transition: background var(--sd-dur-fast) var(--sd-ease), color var(--sd-dur-fast) var(--sd-ease);
+}
+
+.swiftdash .sd-settings__link:hover {
+	background: var(--sd-bg);
+	color: var(--sd-text);
+}
+
+/* Current section: tint, bold text and a bar on the left, so it does not rely on color alone. */
+.swiftdash .sd-settings__link[aria-current="true"] {
+	background: var(--sd-blue-50);
+	color: var(--sd-primary);
+	font-weight: var(--sd-fw-semibold);
+	box-shadow: inset 3px 0 0 var(--sd-primary);
+}
+
+.swiftdash .sd-settings__link:focus-visible {
+	outline-offset: -2px;
+}
+
+@media (max-width: 1100px) {
+
+	.swiftdash .sd-settings {
+		/* Chip row: 38px chips + 8px padding above and below. */
+		--sd-settings-gap: calc(38px + 2 * var(--sd-space-2) + var(--sd-space-3));
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--sd-space-3);
+	}
+
+	.swiftdash .sd-settings__nav {
+		grid-column: auto;
+		grid-row: auto;
+		z-index: 20;
+		top: var(--sd-settings-top);
+		/* Full bleed, so cards slide under it edge to edge. */
+		margin: calc(-1 * var(--sd-space-2)) calc(-1 * var(--sd-content-pad)) 0;
+		padding: var(--sd-space-2) var(--sd-content-pad);
+		overflow-x: auto;
+		scrollbar-width: thin;
+		background: var(--sd-bg);
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	.swiftdash .sd-settings__links {
+		flex-direction: row;
+		gap: var(--sd-space-2);
+		width: max-content;
+	}
+
+	.swiftdash .sd-settings__link {
+		padding: 0 var(--sd-space-4);
+		border: var(--sd-border-w) solid var(--sd-border);
+		border-radius: var(--sd-radius-pill);
+		background: var(--sd-card);
+	}
+
+	.swiftdash .sd-settings__link[aria-current="true"] {
+		border-color: var(--sd-primary);
+		box-shadow: none;
+	}
+}
+
+/* WordPress stops fixing its admin bar below 600px, so the header (and the chip row) stick to the very top. */
+@media (max-width: 600px) {
+
+	.swiftdash .sd-settings {
+		--sd-settings-top: var(--sd-header-h);
+	}
+}
+
+/* Quick switch in the user menu. */
+.swiftdash .sd-theme-quick {
+	padding: 0 0 var(--sd-space-1);
+}
+
+.swiftdash .sd-theme-quick__head {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--sd-space-2);
+}
+
+.swiftdash .sd-theme-quick__name {
+	font-weight: var(--sd-fw-regular);
+}
+
+.swiftdash .sd-theme-quick__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sd-space-2);
+	padding: var(--sd-space-1) var(--sd-space-2) 0;
+}
+
+.swiftdash .sd-theme-quick__btn {
+	--sd-sw-gap: 6px;
+	width: 48px;
+	margin: 0;
+	padding: 3px;
+	border: var(--sd-border-w) solid var(--sd-border);
+	border-radius: 10px;
+	background: var(--sd-card);
+	cursor: pointer;
+}
+
+.swiftdash .sd-theme-quick__btn .sd-theme__preview {
+	border-radius: 6px;
+}
+
+.swiftdash .sd-theme-quick__btn:hover {
+	border-color: var(--sd-border-strong);
+}
+
+.swiftdash .sd-theme-quick__btn[aria-pressed="true"] {
+	border-color: var(--sd-primary);
+	box-shadow: 0 0 0 1px var(--sd-primary);
 }
 
 /* ---------- Data table ---------- */
@@ -1230,7 +1582,7 @@
 	display: block;
 	height: 14px;
 	border-radius: var(--sd-radius-control);
-	background: linear-gradient(90deg, #eef1f6 25%, #f6f8fb 50%, #eef1f6 75%);
+	background: linear-gradient(90deg, var(--sd-skeleton-a) 25%, var(--sd-skeleton-b) 50%, var(--sd-skeleton-a) 75%);
 	background-size: 200% 100%;
 	animation: sd-shimmer 1.4s ease-in-out infinite;
 }
@@ -1269,11 +1621,11 @@
 	isolation: isolate;
 	border-radius: var(--sd-radius-card);
 	background:
-		radial-gradient(75% 140% at 0% 0%, rgba(79, 91, 255, 0.62), transparent 62%),
-		radial-gradient(65% 130% at 100% 100%, rgba(124, 58, 237, 0.58), transparent 62%),
+		radial-gradient(75% 140% at 0% 0%, color-mix(in srgb, var(--sd-primary) 62%, transparent), transparent 62%),
+		radial-gradient(65% 130% at 100% 100%, color-mix(in srgb, var(--sd-purple) 58%, transparent), transparent 62%),
 		var(--sd-nav-bg);
-	color: #fff;
-	box-shadow: 0 1px 2px rgba(23, 36, 55, 0.08), 0 18px 40px rgba(23, 36, 55, 0.22);
+	color: var(--sd-on-dark);
+	box-shadow: 0 1px 2px color-mix(in srgb, var(--sd-nav-bg) 8%, transparent), 0 18px 40px color-mix(in srgb, var(--sd-nav-bg) 22%, transparent);
 }
 
 /* Decorative layers: dots fading out from the feature list, a hairline light edge on top. */
@@ -1288,14 +1640,14 @@
 }
 
 .sd-promo::before {
-	background-image: radial-gradient(circle, rgba(255, 255, 255, 0.22) 1px, transparent 1.6px);
+	background-image: radial-gradient(circle, color-mix(in srgb, var(--sd-on-dark) 22%, transparent) 1px, transparent 1.6px);
 	background-size: 18px 18px;
-	mask-image: radial-gradient(60% 85% at 80% 45%, #000, transparent 75%);
+	mask-image: radial-gradient(60% 85% at 80% 45%, var(--sd-on-dark), transparent 75%);
 }
 
 .sd-promo::after {
-	border: var(--sd-border-w) solid rgba(255, 255, 255, 0.08);
-	background: linear-gradient(90deg, transparent 8%, rgba(255, 255, 255, 0.5) 45%, transparent 92%) top / 100% 1px no-repeat;
+	border: var(--sd-border-w) solid color-mix(in srgb, var(--sd-on-dark) 8%, transparent);
+	background: linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--sd-on-dark) 50%, transparent) 45%, transparent 92%) top / 100% 1px no-repeat;
 }
 
 .sd-promo__intro {
@@ -1313,10 +1665,10 @@
 	width: 64px;
 	height: 64px;
 	margin-bottom: var(--sd-space-2);
-	border: var(--sd-border-w) solid rgba(255, 255, 255, 0.16);
+	border: var(--sd-border-w) solid color-mix(in srgb, var(--sd-on-dark) 16%, transparent);
 	border-radius: var(--sd-radius-tile);
-	background: rgba(255, 255, 255, 0.08);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 24px rgba(10, 16, 30, 0.35);
+	background: color-mix(in srgb, var(--sd-on-dark) 8%, transparent);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-on-dark) 14%, transparent), 0 10px 24px color-mix(in srgb, var(--sd-shadow-ink) 35%, transparent);
 }
 
 .sd-promo__mark {
@@ -1330,9 +1682,9 @@
 	inset-inline-end: -16px;
 	padding: 1px var(--sd-space-2);
 	border-radius: var(--sd-radius-pill);
-	background: #f2c23a; /* Yellow of the gauge mark. */
+	background: var(--sd-gold);
 	color: var(--sd-nav-bg);
-	box-shadow: 0 4px 10px rgba(10, 16, 30, 0.35);
+	box-shadow: 0 4px 10px color-mix(in srgb, var(--sd-shadow-ink) 35%, transparent);
 	font-size: var(--sd-fs-help);
 	font-weight: var(--sd-fw-heavy);
 	letter-spacing: 0.06em;
@@ -1378,9 +1730,9 @@
 	align-items: center;
 	gap: 6px;
 	padding: 4px var(--sd-space-3);
-	border: var(--sd-border-w) solid rgba(255, 255, 255, 0.14);
+	border: var(--sd-border-w) solid color-mix(in srgb, var(--sd-on-dark) 14%, transparent);
 	border-radius: var(--sd-radius-pill);
-	background: rgba(255, 255, 255, 0.08);
+	background: color-mix(in srgb, var(--sd-on-dark) 8%, transparent);
 	font-size: var(--sd-fs-label);
 	font-weight: var(--sd-fw-semibold);
 }
@@ -1388,12 +1740,12 @@
 .swiftdash .sd-promo__eyebrow .sd-icon {
 	width: 14px;
 	height: 14px;
-	color: #fcd34d;
+	color: var(--sd-gold-light);
 }
 
 .swiftdash .sd-promo__title {
 	margin: 0;
-	color: #fff;
+	color: var(--sd-on-dark);
 	font-size: 26px;
 	font-weight: var(--sd-fw-heavy);
 	letter-spacing: -0.01em;
@@ -1404,7 +1756,7 @@
 .swiftdash .sd-promo__desc {
 	margin: 0;
 	max-width: 46ch;
-	color: rgba(255, 255, 255, 0.82);
+	color: color-mix(in srgb, var(--sd-on-dark) 82%, transparent);
 }
 
 .sd-promo__actions {
@@ -1416,14 +1768,14 @@
 }
 
 .swiftdash .sd-promo .sd-btn--light {
-	box-shadow: 0 6px 16px rgba(10, 16, 30, 0.3);
+	box-shadow: 0 6px 16px color-mix(in srgb, var(--sd-shadow-ink) 30%, transparent);
 	transition: transform var(--sd-dur) var(--sd-ease), box-shadow var(--sd-dur) var(--sd-ease);
 }
 
 .swiftdash .sd-promo .sd-btn--light:hover {
 	transform: translateY(-1px);
-	box-shadow: 0 0 0 4px rgba(79, 91, 255, 0.45), 0 12px 26px rgba(10, 16, 30, 0.4);
-	color: var(--sd-primary-hover);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--sd-light-primary) 45%, transparent), 0 12px 26px color-mix(in srgb, var(--sd-shadow-ink) 40%, transparent);
+	color: var(--sd-light-primary-hover);
 }
 
 .swiftdash .sd-promo .sd-btn--light .sd-icon {
@@ -1437,7 +1789,7 @@
 .swiftdash .sd-promo .sd-btn--light:focus-visible,
 .swiftdash .sd-promo__later:focus-visible,
 .swiftdash .sd-promo__close:focus-visible {
-	outline: 2px solid #fff;
+	outline: 2px solid var(--sd-on-dark);
 	outline-offset: 2px;
 }
 
@@ -1446,7 +1798,7 @@
 	padding: 0 var(--sd-space-2);
 	border: 0;
 	background: none;
-	color: rgba(255, 255, 255, 0.82);
+	color: color-mix(in srgb, var(--sd-on-dark) 82%, transparent);
 	font: inherit;
 	font-weight: var(--sd-fw-medium);
 	text-decoration: underline;
@@ -1455,7 +1807,7 @@
 }
 
 .swiftdash .sd-promo__later:hover {
-	color: #fff;
+	color: var(--sd-on-dark);
 }
 
 .swiftdash .sd-promo__list {
@@ -1475,17 +1827,17 @@
 	margin: 0;
 	padding: var(--sd-space-2);
 	padding-inline-end: var(--sd-space-3);
-	border: var(--sd-border-w) solid rgba(255, 255, 255, 0.1);
+	border: var(--sd-border-w) solid color-mix(in srgb, var(--sd-on-dark) 10%, transparent);
 	border-radius: 12px;
-	background: rgba(255, 255, 255, 0.06);
+	background: color-mix(in srgb, var(--sd-on-dark) 6%, transparent);
 	font-weight: var(--sd-fw-medium);
 	line-height: 1.35;
 	transition: background-color var(--sd-dur) var(--sd-ease), border-color var(--sd-dur) var(--sd-ease);
 }
 
 .sd-promo__list li:hover {
-	border-color: rgba(255, 255, 255, 0.26);
-	background: rgba(255, 255, 255, 0.11);
+	border-color: color-mix(in srgb, var(--sd-on-dark) 26%, transparent);
+	background: color-mix(in srgb, var(--sd-on-dark) 11%, transparent);
 }
 
 /* Icon chips in the KPI tile colors, one per feature, cycling green, orange, purple, red, blue. */
@@ -1521,12 +1873,12 @@
 	inset-inline-end: var(--sd-space-3);
 	width: 32px;
 	height: 32px;
-	color: rgba(255, 255, 255, 0.82);
+	color: color-mix(in srgb, var(--sd-on-dark) 82%, transparent);
 }
 
 .swiftdash .sd-promo__close:hover {
-	background: rgba(255, 255, 255, 0.14);
-	color: #fff;
+	background: color-mix(in srgb, var(--sd-on-dark) 14%, transparent);
+	color: var(--sd-on-dark);
 }
 
 /* One-column promo (review request). */
@@ -1549,7 +1901,7 @@
 	gap: var(--sd-space-6);
 	align-items: center;
 	padding: var(--sd-card-pad);
-	border-color: #c7cbff;
+	border-color: var(--sd-blue-200);
 	background: linear-gradient(135deg, var(--sd-card) 55%, var(--sd-blue-50));
 }
 
@@ -1684,7 +2036,7 @@
 }
 
 .sd-dialog::backdrop {
-	background: rgba(17, 24, 39, 0.45);
+	background: var(--sd-backdrop);
 }
 
 .sd-dialog__head {
@@ -1772,7 +2124,7 @@
 .sd-toasts {
 	position: fixed;
 	/* Below the WordPress toolbar and our header, so the account menus stay visible. */
-	top: calc(var(--wp-admin--admin-bar--height, 0px) + var(--sd-header-h) + var(--sd-space-4));
+	top: calc(var(--wp-admin--admin-bar--height, 32px) + var(--sd-header-h) + var(--sd-space-3));
 	right: var(--sd-space-4);
 	z-index: 100000;
 	display: flex;
@@ -1882,4 +2234,56 @@
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 	}
+}
+
+/* One small PRO link per card (AI cards, Appearance), pinned to the card foot, with the per-user hide button. */
+.swiftdash .sd-ai-tip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sd-space-1) var(--sd-space-4);
+	margin: auto 0 0;
+	padding-top: var(--sd-space-3);
+	border-top: var(--sd-border-w) solid var(--sd-border);
+	font-size: var(--sd-fs-label);
+}
+
+.sd-ai-tip a {
+	display: inline-block;
+	padding: 2px 0;
+	font-weight: var(--sd-fw-semibold);
+	color: var(--sd-primary);
+	text-decoration: none;
+}
+
+.sd-ai-tip a:hover {
+	text-decoration: underline;
+}
+
+.swiftdash .sd-ai-tip .sd-icon {
+	width: 14px;
+	height: 14px;
+	margin-left: var(--sd-space-1);
+	vertical-align: -2px;
+}
+
+.sd-ai-tip__hide {
+	min-height: 24px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--sd-text-2);
+	font: inherit;
+	font-size: var(--sd-fs-help);
+	cursor: pointer;
+}
+
+.sd-ai-tip__hide:hover {
+	color: var(--sd-text);
+	text-decoration: underline;
+}
+
+.swiftdash .sd-themes + .sd-ai-tip {
+	margin-top: var(--sd-space-4);
 }

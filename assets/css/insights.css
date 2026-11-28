@@ -15,6 +15,15 @@
 	list-style: none;
 }
 
+/* Top pages card: the tabs sit right under the title, the rows start clear of the tab underline. */
+.swiftdash [data-sd-widget="insight-pages"] .sd-speed-tabs {
+	margin-top: 0;
+}
+
+.swiftdash [data-sd-widget="insight-pages"] .sd-speed-panel {
+	padding-top: var(--sd-space-4);
+}
+
 .swiftdash .sd-in-row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
@@ -106,11 +115,17 @@
 	vertical-align: 1px;
 }
 
-/* Brand marks (Simple Icons, CC0): brand color on a soft tint of it; letter for brands without a mark. */
+/* Brand marks (Simple Icons, CC0): brand color on a soft tint of it; letter for brands without a mark.
+   Dark themes lift the mark toward the text color (--sd-brand-lift), near-black marks all the way. */
 .swiftdash .sd-brand {
+	--sd-brand-mark: color-mix(in srgb, var(--sd-brand), var(--sd-text) var(--sd-brand-lift));
 	background: var(--sd-tile-neutral);
-	background: color-mix(in srgb, var(--sd-brand) 12%, #fff);
-	color: var(--sd-brand);
+	background: color-mix(in srgb, var(--sd-brand-mark) 12%, var(--sd-card));
+	color: var(--sd-brand-mark);
+}
+
+.swiftdash .sd-brand--ink {
+	--sd-brand-mark: color-mix(in srgb, var(--sd-brand), var(--sd-text) var(--sd-brand-ink-lift));
 }
 
 .swiftdash .sd-brand .sd-icon {
@@ -313,7 +328,7 @@
 	padding: var(--sd-space-2) var(--sd-space-3);
 	border-radius: var(--sd-radius-control);
 	background: var(--sd-blue-50);
-	color: #0369a1;
+	color: var(--sd-info-text);
 	font-size: var(--sd-fs-label);
 }
 
@@ -332,54 +347,6 @@
 	color: inherit;
 	text-decoration: underline;
 	text-underline-offset: 2px;
-}
-
-/* One small PRO link per AI card, pinned to the card foot, with the per-user hide button. */
-.swiftdash .sd-ai-tip {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--sd-space-1) var(--sd-space-4);
-	margin: auto 0 0;
-	padding-top: var(--sd-space-3);
-	border-top: var(--sd-border-w) solid var(--sd-border);
-	font-size: var(--sd-fs-label);
-}
-
-.sd-ai-tip a {
-	display: inline-block;
-	padding: 2px 0;
-	font-weight: var(--sd-fw-semibold);
-	color: var(--sd-primary);
-	text-decoration: none;
-}
-
-.sd-ai-tip a:hover {
-	text-decoration: underline;
-}
-
-.swiftdash .sd-ai-tip .sd-icon {
-	width: 14px;
-	height: 14px;
-	margin-left: var(--sd-space-1);
-	vertical-align: -2px;
-}
-
-.sd-ai-tip__hide {
-	min-height: 24px;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--sd-text-2);
-	font: inherit;
-	font-size: var(--sd-fs-help);
-	cursor: pointer;
-}
-
-.sd-ai-tip__hide:hover {
-	color: var(--sd-text);
-	text-decoration: underline;
 }
 
 /* Access check */
@@ -419,7 +386,7 @@
 	align-items: flex-start;
 	gap: 10px;
 	padding: var(--sd-space-3) var(--sd-space-4);
-	border: var(--sd-border-w) solid #fecaca;
+	border: var(--sd-border-w) solid var(--sd-danger-border);
 	border-radius: var(--sd-radius-control);
 	background: var(--sd-red-50);
 	color: var(--sd-danger);
@@ -433,7 +400,7 @@
 
 .swiftdash .sd-ai-alert p {
 	margin: 0;
-	color: #991b1b;
+	color: var(--sd-danger-strong);
 	font-weight: var(--sd-fw-medium);
 }
 
@@ -500,8 +467,8 @@
 	height: 14px;
 }
 
-.sd-ai-state--allowed { color: #047857; }
-.sd-ai-state--danger { color: #b91c1c; }
+.sd-ai-state--allowed { color: var(--sd-success-text); }
+.sd-ai-state--danger { color: var(--sd-danger-text); }
 .sd-ai-state--blocked { color: var(--sd-text); }
 
 .sd-ai-state--none {

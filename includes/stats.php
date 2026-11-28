@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  *     @type bool     $has_data True once any visit was recorded.
  *     @type string   $since    First recorded day (Y-m-d) or ''.
  *     @type array    $totals   visitors, views, sessions, automated for the period.
- *     @type array    $previous Same keys for the equal-length period before it.
+ *     @type array    $previous Same keys for the equal-length period before it (PRO: visitors, views and sessions are null when its API has no data that early).
  *     @type array[]  $daily    One row per day, oldest first: date (Y-m-d), visitors, views, sessions, automated. Zero-filled.
  * }
  */
@@ -57,7 +57,6 @@ function swiftdash_get_stats_local( $days = 30 ) {
 	$today = new DateTimeImmutable( 'today', wp_timezone() );
 	$tkey  = $today->format( 'Y-m-d' );
 	$first = $today->modify( '-' . ( 2 * $days - 1 ) . ' days' )->format( 'Y-m-d' );
-	$hits  = swiftdash_table( 'hits' );
 	$table = swiftdash_table( 'daily' );
 
 	$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -94,12 +93,7 @@ function swiftdash_get_stats_local( $days = 30 ) {
 		}
 	}
 
-	$since = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(day) FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$min   = $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(created) FROM %i', $hits ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	if ( $min ) {
-		$hit_day = ( new DateTimeImmutable( $min, new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->format( 'Y-m-d' );
-		$since   = '' === $since || $hit_day < $since ? $hit_day : $since;
-	}
+	$since = swiftdash_data_since();
 
 	return array(
 		'has_data' => '' !== $since,
@@ -111,9 +105,41 @@ function swiftdash_get_stats_local( $days = 30 ) {
 }
 
 /**
+ * First day (Y-m-d, site time) with any recorded visit, from the daily totals or the raw visits; '' when none.
+ *
+ * @return string
+ */
+function swiftdash_data_since() {
+	global $wpdb;
+	static $since = ''; // Cached once found: every change pill of a screen asks.
+	if ( '' === $since ) {
+		$since = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(day) FROM %i', swiftdash_table( 'daily' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$min   = $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(created) FROM %i', swiftdash_table( 'hits' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $min ) {
+			$hit_day = ( new DateTimeImmutable( $min, new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+			$since   = '' === $since || $hit_day < $since ? $hit_day : $since;
+		}
+	}
+	return $since;
+}
+
+/**
+ * Whether the local data reaches back to $date, so a change versus a previous period starting that day means
+ * something. A site that started recording inside that period has no fair comparison (e.g. 5 days vs 30 days).
+ *
+ * @param string $date First day of the previous period (Y-m-d).
+ * @return bool
+ */
+function swiftdash_data_covers( $date ) {
+	$since = swiftdash_data_since();
+	return '' !== $since && $since <= $date;
+}
+
+/**
  * Most counted items of one kind over the last $days days (including today unless $full_days).
  *
- * @param string $kind  page (URL path), referrer (host), device (mobile|tablet|desktop) or ai (source key).
+ * @param string $kind  page (URL path), entry (path), exit (path), 404 (path), referrer (host), device (mobile|tablet|desktop) or ai (source key).
+ *                          entry, exit and 404 are always local: PRO leaves them alone.
  * @param int    $days  Number of days (1-90).
  * @param int    $limit     Maximum rows.
  * @param bool   $full_days End with yesterday, so the period is $days complete days.
@@ -151,7 +177,11 @@ function swiftdash_get_top_local( $kind, $days = 30, $limit = 10, $full_days = f
 	$today = new DateTimeImmutable( 'today', wp_timezone() );
 	$end   = $full_days ? $today : $today->modify( '+1 day' ); // Exclusive.
 	$since = $end->modify( '-' . $days . ' days' )->format( 'Y-m-d' );
-	$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	if ( 'exit' === $kind && ! $full_days ) {
+		// Today's exits come live from the raw visits (the hourly rollup writes the finished days).
+		swiftdash_sync_exits( $today->format( 'Y-m-d' ) );
+	}
+	$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->prepare( 'SELECT item, SUM(count) AS total FROM %i WHERE day >= %s AND day < %s AND kind = %s GROUP BY item ORDER BY total DESC, item ASC LIMIT %d', swiftdash_table( 'dims' ), $since, $end->format( 'Y-m-d' ), (string) $kind, max( 1, (int) $limit ) ),
 		ARRAY_A
 	);

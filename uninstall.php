@@ -44,3 +44,4 @@ delete_metadata( 'user', 0, 'swiftdash_prefs', '', true );
 delete_metadata( 'user', 0, 'swiftdash_links', '', true );
 delete_metadata( 'user', 0, 'swiftdash_layout', '', true );
 delete_metadata( 'user', 0, 'swiftdash_menu', '', true );
+delete_metadata( 'user', 0, 'swiftdash_theme', '', true );

@@ -55,6 +55,11 @@
 			'<p class="sd-toast__text">' + escapeHtml( message ) + '</p>' +
 			'<button type="button" class="sd-icon-btn" aria-label="' + escapeHtml( __( 'Dismiss', 'swiftwebdev-dashboard-analytics' ) ) + '">' + icon( 'x' ) + '</button>';
 		el.querySelector( 'button' ).addEventListener( 'click', () => el.remove() );
+		// Keep the stack clear of the header and of the page title buttons (Export, Add ...) while they are on screen.
+		const bar = app.querySelector( '.sd-header' );
+		const head = app.querySelector( '.sd-page-head' );
+		const clear = head ? head.getBoundingClientRect().bottom : 0;
+		toastBox.style.top = bar && clear > bar.getBoundingClientRect().bottom ? Math.round( clear + 8 ) + 'px' : '';
 		toastBox.appendChild( el );
 		if ( 'error' !== type ) {
 			setTimeout( () => el.remove(), 4500 );
@@ -446,7 +451,7 @@
 			const buttons = welcome.querySelectorAll( '[data-sd-welcome-answer]' );
 			buttons.forEach( ( btn ) => {
 				btn.addEventListener( 'click', () => {
-					const values = Object.assign( JSON.parse( saved ), { weekly_report: welcome.querySelector( '[data-sd-welcome-report]' ).checked, share_usage: welcome.querySelector( '[data-sd-welcome-usage]' ).checked } );
+					const values = Object.assign( JSON.parse( saved ), { weekly_report: welcome.querySelector( '[data-sd-welcome-report]' ).checked } );
 					if ( 'yes' === btn.dataset.sdWelcomeAnswer ) {
 						values.open_after_login = true;
 					}
@@ -497,6 +502,120 @@
 				.finally( () => submit.classList.remove( 'is-busy' ) );
 		} );
 	}
+
+	/* ---------- Settings screen: the section nav marks the card in view (aria-current) ---------- */
+
+	const settingsNav = app.querySelector( '[data-sd-settings-nav]' );
+	if ( settingsNav ) {
+		const sections = new Map(); // card => link
+		settingsNav.querySelectorAll( 'a' ).forEach( ( a ) => {
+			const card = document.getElementById( a.hash.slice( 1 ) );
+			if ( card ) {
+				sections.set( card, a );
+			} else {
+				a.parentElement.remove(); // No card printed for this link.
+			}
+		} );
+		const mark = ( link ) => {
+			sections.forEach( ( a ) => a.removeAttribute( 'aria-current' ) );
+			link.setAttribute( 'aria-current', 'true' );
+			// Chip row on narrow screens: keep the current chip in view.
+			if ( settingsNav.scrollWidth > settingsNav.clientWidth ) {
+				settingsNav.scrollLeft = link.offsetLeft - ( settingsNav.clientWidth - link.offsetWidth ) / 2;
+			}
+		};
+		// Current = the card with the largest share of itself on screen below the sticky bars (a card taller
+		// than that room counts as whole when it fills it), so a short last card wins at the page bottom.
+		// The bars' height is the offset anchor jumps use: page scroll-padding (admin bar) + card scroll-margin.
+		const update = () => {
+			const px = ( el, prop ) => parseFloat( getComputedStyle( el )[ prop ] ) || 0;
+			const top = px( document.documentElement, 'scrollPaddingTop' ) + px( sections.keys().next().value, 'scrollMarginTop' );
+			const room = window.innerHeight - top;
+			let best = null;
+			let most = 0;
+			sections.forEach( ( a, card ) => {
+				const box = card.getBoundingClientRect();
+				const seen = ( Math.min( box.bottom, window.innerHeight ) - Math.max( box.top, top ) ) / Math.min( box.height, room );
+				if ( seen > most ) {
+					most = seen;
+					best = a;
+				}
+			} );
+			if ( best && 'true' !== best.getAttribute( 'aria-current' ) ) {
+				mark( best );
+			}
+		};
+		// Thresholds every 5% of a card, so the mark follows the scroll closely.
+		const observer = new IntersectionObserver( update, { threshold: Array.from( { length: 21 }, ( _, i ) => i / 20 ) } );
+		sections.forEach( ( a, card ) => observer.observe( card ) );
+		settingsNav.addEventListener( 'click', ( e ) => e.target.closest( 'a' ) && mark( e.target.closest( 'a' ) ) );
+	}
+
+	/* ---------- Theme: applied at once, saved per user (POST swiftdash/v1/theme) ---------- */
+
+	let shownTheme = app.getAttribute( 'data-sd-theme' ) || 'classic';
+	let savedTheme = shownTheme;
+	let themeSeq = 0;
+
+	// Charts and other add-on views redraw on this event (detail.theme).
+	const themeEvent = () => document.dispatchEvent( new CustomEvent( 'swiftdash:theme', { detail: { theme: shownTheme } } ) );
+
+	function applyTheme( key ) {
+		shownTheme = key;
+		document.querySelectorAll( '.swiftdash' ).forEach( ( el ) => el.setAttribute( 'data-sd-theme', key ) );
+		Array.from( document.body.classList ).filter( ( c ) => 0 === c.indexOf( 'sd-theme-' ) ).forEach( ( c ) => document.body.classList.remove( c ) );
+		document.body.classList.add( 'sd-theme-' + key );
+		let label = key;
+		app.querySelectorAll( '[data-sd-theme-pick], input[name="sd-theme"]' ).forEach( ( el ) => {
+			const on = ( el.dataset.sdThemePick || el.value ) === key;
+			if ( 'INPUT' === el.tagName ) {
+				el.checked = on;
+			} else {
+				el.setAttribute( 'aria-pressed', String( on ) );
+			}
+			label = on ? el.dataset.label : label;
+		} );
+		app.querySelectorAll( '[data-sd-theme-name]' ).forEach( ( el ) => ( el.textContent = label ) );
+		themeEvent();
+		return label;
+	}
+
+	function pickTheme( key ) {
+		if ( key === shownTheme ) {
+			return;
+		}
+		const label = applyTheme( key );
+		const seq = ++themeSeq;
+		// keepalive: the save still completes when the user leaves the page right after picking.
+		apiFetch( { path: '/swiftdash/v1/theme', method: 'POST', data: { theme: key }, keepalive: true } )
+			.then( () => {
+				savedTheme = key;
+				if ( seq === themeSeq ) {
+					/* translators: %s: theme name, e.g. Dark. */
+					toast( sprintf( __( 'Theme set to %s.', 'swiftwebdev-dashboard-analytics' ), label ), 'success' );
+				}
+			} )
+			.catch( () => {
+				if ( seq === themeSeq ) {
+					applyTheme( savedTheme );
+					toast( __( 'Could not save your theme. Please try again.', 'swiftwebdev-dashboard-analytics' ), 'error' );
+				}
+			} );
+	}
+
+	app.addEventListener( 'click', ( e ) => {
+		const btn = e.target.closest( '[data-sd-theme-pick]' );
+		if ( btn ) {
+			pickTheme( btn.dataset.sdThemePick );
+		}
+	} );
+	app.addEventListener( 'change', ( e ) => {
+		if ( 'sd-theme' === e.target.name ) {
+			pickTheme( e.target.value );
+		}
+	} );
+	// Match my device: the colors change with the device setting, so views redraw then too.
+	window.matchMedia( '(prefers-color-scheme: dark)' ).addEventListener( 'change', () => 'auto' === shownTheme && themeEvent() );
 
 	/* ---------- Error panel retry: widgets listen for swiftdash:retry ---------- */
 

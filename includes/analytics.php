@@ -190,10 +190,16 @@ function swiftdash_kpi_change( $current, $previous ) {
 /**
  * Change pill followed by "vs previous N days".
  *
- * @param array $change swiftdash_kpi_change().
+ * @param array $change swiftdash_kpi_change(), or array( 'none' => true ) when there is nothing to compare.
  * @param int   $days   Period length.
  */
 function swiftdash_render_trend( $change, $days ) {
+	// No previous numbers (PRO: the API has none that early), or the previous period starts before the first
+	// recorded day: a percentage would compare against a few days only.
+	if ( ! empty( $change['none'] ) || ! swiftdash_data_covers( ( new DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-' . ( 2 * $days - 1 ) . ' days' )->format( 'Y-m-d' ) ) ) {
+		echo esc_html__( 'No earlier data to compare', 'swiftwebdev-dashboard-analytics' );
+		return;
+	}
 	echo '<span class="sd-trend sd-trend--' . esc_attr( $change['tone'] ) . '">';
 	if ( $change['icon'] ) {
 		echo wp_kses( swiftdash_icon( $change['icon'] ), swiftdash_icon_kses() );
@@ -208,7 +214,7 @@ function swiftdash_render_trend( $change, $days ) {
  * Inline SVG sparkline points for a series.
  *
  * @param int[] $values Values, oldest first.
- * @return string Points attribute for a 100x32 viewBox.
+ * @return string[] One "x,y" point per value for a 100x32 viewBox.
  */
 function swiftdash_sparkline_points( $values ) {
 	$max    = max( 1, max( $values ) );
@@ -217,21 +223,27 @@ function swiftdash_sparkline_points( $values ) {
 	foreach ( array_values( $values ) as $i => $v ) {
 		$points[] = round( $i * $step, 2 ) . ',' . round( 30 - ( $v / $max ) * 28, 2 );
 	}
-	return implode( ' ', $points );
+	return $points;
 }
 
 /**
  * Sparkline of a daily series with a screen-reader summary (nothing for fewer than two days).
+ * Every caller's series ends today, a partial day: its segment is dashed and labeled "Today so far".
  *
- * @param int[] $series Daily values, oldest first.
+ * @param int[] $series Daily values, oldest first, the last one today.
  */
 function swiftdash_render_sparkline( $series ) {
 	if ( count( $series ) < 2 ) {
 		return;
 	}
+	$points = swiftdash_sparkline_points( $series );
+	/* translators: %s: the count for today until now. */
+	$today = sprintf( __( 'Today so far: %s', 'swiftwebdev-dashboard-analytics' ), number_format_i18n( end( $series ) ) );
 	printf(
-		'<svg class="sd-an-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points="%1$s" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" /></svg><span class="screen-reader-text">%2$s</span>',
-		esc_attr( swiftdash_sparkline_points( $series ) ),
+		'<svg class="sd-an-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points="%1$s" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" /><polyline points="%2$s" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>%3$s</title></polyline></svg><span class="screen-reader-text">%4$s %3$s</span>',
+		esc_attr( implode( ' ', array_slice( $points, 0, -1 ) ) ),
+		esc_attr( implode( ' ', array_slice( $points, -2 ) ) ),
+		esc_html( $today ),
 		esc_html(
 			sprintf(
 				/* translators: 1: number of days, 2: lowest daily value, 3: highest daily value. */
@@ -263,7 +275,8 @@ function swiftdash_render_kpi_widget( $widget ) {
 		<?php else : ?>
 			<?php
 			$current = (int) $stats['totals'][ $key ];
-			$change  = swiftdash_kpi_change( $current, (int) $stats['previous'][ $key ] );
+			$prev    = $stats['previous'][ $key ];
+			$change  = null === $prev ? array( 'none' => true ) : swiftdash_kpi_change( $current, (int) $prev );
 			$series  = array_map( 'intval', wp_list_pluck( $stats['daily'], $key ) );
 			?>
 			<div class="sd-an-kpi__row">
@@ -314,7 +327,8 @@ function swiftdash_render_report_empty() {
 }
 
 /**
- * Visitors over time: a bar per day with page views as a line.
+ * Visitors over time: a bar per day with page views as a line. The last day is today, still running:
+ * its bar is lighter, its line segment dashed and both are labeled "Today so far".
  *
  * @param array $widget Widget args (days).
  */
@@ -330,12 +344,19 @@ function swiftdash_render_trend_widget( $widget ) {
 	$height  = 160;
 	$points  = array();
 	$format  = get_option( 'date_format' );
-	$label   = sprintf(
+	$now     = end( $buckets );
+	$today   = sprintf(
+		/* translators: 1: visitors today until now, 2: page views today until now. */
+		__( 'Today so far: %1$s visitors, %2$s page views', 'swiftwebdev-dashboard-analytics' ),
+		number_format_i18n( $now['visitors'] ),
+		number_format_i18n( $now['views'] )
+	);
+	$label = sprintf(
 		/* translators: 1: total visitors, 2: total page views. */
 		__( 'Visitors over time. %1$s visitors and %2$s page views in this period.', 'swiftwebdev-dashboard-analytics' ),
 		number_format_i18n( $stats['totals']['visitors'] ),
 		number_format_i18n( $stats['totals']['views'] )
-	);
+	) . ' ' . $today;
 	?>
 	<div class="sd-an-trend">
 		<ul class="sd-an-legend" aria-hidden="true">
@@ -351,13 +372,15 @@ function swiftdash_render_trend_widget( $widget ) {
 					$h        = $b['visitors'] / $max * ( $height - 4 );
 					$when     = date_i18n( $format, strtotime( $b['date'] ) );
 					$points[] = ( $i * 10 + 5 ) . ',' . round( $height - $b['views'] / $max * ( $height - 4 ), 2 );
+					$is_today = $n - 1 === $i;
 					printf(
-						'<rect class="sd-an-trend__bar" x="%1$s" y="%2$s" width="7" height="%3$s" rx="1.5"><title>%4$s</title></rect>',
+						'<rect class="sd-an-trend__bar%1$s" x="%2$s" y="%3$s" width="7" height="%4$s" rx="1.5"><title>%5$s</title></rect>',
+						$is_today ? ' sd-an-trend__bar--today' : '',
 						esc_attr( $i * 10 + 1.5 ),
 						esc_attr( round( $height - max( $h, 0.5 ), 2 ) ),
 						esc_attr( round( max( $h, 0.5 ), 2 ) ),
 						esc_html(
-							sprintf(
+							$is_today ? $today : sprintf(
 								/* translators: 1: date, 2: visitors, 3: page views. */
 								__( '%1$s: %2$s visitors, %3$s page views', 'swiftwebdev-dashboard-analytics' ),
 								$when,
@@ -368,13 +391,14 @@ function swiftdash_render_trend_widget( $widget ) {
 					);
 				}
 				?>
-				<polyline class="sd-an-trend__line" points="<?php echo esc_attr( implode( ' ', $points ) ); ?>" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+				<polyline class="sd-an-trend__line" points="<?php echo esc_attr( implode( ' ', array_slice( $points, 0, -1 ) ) ); ?>" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+				<polyline class="sd-an-trend__line" points="<?php echo esc_attr( implode( ' ', array_slice( $points, -2 ) ) ); ?>" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
 			</svg>
 		</div>
 		<div class="sd-an-trend__axis" aria-hidden="true">
 			<span><?php echo esc_html( date_i18n( $format, strtotime( $buckets[0]['date'] ) ) ); ?></span>
 			<span><?php echo esc_html( date_i18n( $format, strtotime( $buckets[ (int) floor( $n / 2 ) ]['date'] ) ) ); ?></span>
-			<span><?php esc_html_e( 'Today', 'swiftwebdev-dashboard-analytics' ); ?></span>
+			<span><?php esc_html_e( 'Today so far', 'swiftwebdev-dashboard-analytics' ); ?></span>
 		</div>
 	</div>
 	<?php

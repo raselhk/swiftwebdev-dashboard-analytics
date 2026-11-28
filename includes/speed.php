@@ -126,9 +126,10 @@ function swiftdash_speed_fetch( $url, $strategy ) {
 			),
 			'body'    => wp_json_encode(
 				array(
-					'site_url' => home_url(),
-					'url'      => $url,
-					'strategy' => $strategy,
+					'site_url'       => home_url(),
+					'url'            => $url,
+					'strategy'       => $strategy,
+					'plugin_version' => SWIFTDASH_VERSION,
 				)
 			),
 		)

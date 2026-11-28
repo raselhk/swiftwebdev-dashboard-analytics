@@ -127,6 +127,25 @@ function swiftdash_ai_brand( $source ) {
 }
 
 /**
+ * Whether a brand color is near black (relative luminance under 0.05: ChatGPT, X, TikTok, GitHub, Grok,
+ * Apple): dark themes draw these marks in the text color instead, or they would vanish on a dark card.
+ * Other dim colors (LinkedIn, Pinterest, Yahoo) are lifted by CSS (--sd-brand-lift).
+ *
+ * @param string $hex 6-digit hex without #.
+ * @return bool
+ */
+function swiftdash_brand_is_ink( $hex ) {
+	$c = array_map(
+		function ( $v ) {
+			$v = hexdec( $v ) / 255;
+			return $v <= 0.03928 ? $v / 12.92 : pow( ( $v + 0.055 ) / 1.055, 2.4 );
+		},
+		str_split( $hex, 2 )
+	);
+	return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2] < 0.05;
+}
+
+/**
  * Print a brand icon tile: the brand mark in its color on a soft tint, the first letter for
  * brands without a mark, or a question mark in a neutral circle for unknown sources.
  *
@@ -139,7 +158,7 @@ function swiftdash_render_brand_tile( $key ) {
 		return;
 	}
 	list( $name, $hex, $path ) = $brands[ $key ];
-	printf( '<span class="sd-in-row__icon sd-brand" style="--sd-brand: #%s" aria-hidden="true">', esc_attr( $hex ) );
+	printf( '<span class="sd-in-row__icon sd-brand%s" style="--sd-brand: #%s" aria-hidden="true">', esc_attr( swiftdash_brand_is_ink( $hex ) ? ' sd-brand--ink' : '' ), esc_attr( $hex ) );
 	if ( '' !== $path ) {
 		printf( '<svg class="sd-icon" viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="%s"/></svg>', esc_attr( $path ) );
 	} else {
